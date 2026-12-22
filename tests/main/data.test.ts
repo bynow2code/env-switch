@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -33,5 +33,22 @@ describe('createDataStore', () => {
     fs.writeFileSync(filePath, '{invalid json')
     const store = createDataStore(filePath)
     expect(store.load()).toEqual({ projects: [] })
+  })
+
+  it('exposes filePath and tolerates save failure', () => {
+    const filePath = path.join(tmpDir, 'data', 'data.json')
+    const store = createDataStore(filePath)
+    expect(store.filePath).toBe(filePath)
+    const spy = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => { throw new Error('EACCES') })
+    expect(() => store.save({ projects: [] })).not.toThrow()
+    spy.mockRestore()
+  })
+
+  it('creates the parent directory on save', () => {
+    const filePath = path.join(tmpDir, 'new', 'nested', 'data.json')
+    const store = createDataStore(filePath)
+    store.save({ projects: [{ id: '1', name: 'n', dir: '/d' }] })
+    expect(fs.existsSync(path.dirname(filePath))).toBe(true)
+    expect(store.load().projects).toHaveLength(1)
   })
 })
