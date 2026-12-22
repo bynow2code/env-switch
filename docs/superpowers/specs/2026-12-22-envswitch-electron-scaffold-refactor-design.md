@@ -48,7 +48,7 @@ EnvSwitch 当前是 Electron 43 + 根脚本 + 独立 `client/` React 19/Vite 8 �
 | 持久化 | 直接读写 `userData/data/data.json` | 保留数据格式与路径，零迁移成本 |
 | 测试 | Vitest（`node` + `jsdom` 双环境） | 对齐 easy-ops，纯函数与 IPC 注册可测 |
 
-依赖版本基线：Electron 43、electron-vite 6、Vite 8、React 19、TypeScript 5、Vitest 2、electron-builder 26；保留 `chokidar`、`electron-updater`、图标生成用 `sharp` + `png-to-ico`。移除 `express`、`cors`、`socket.io`、`socket.io-client`、`concurrently`（未使用）。
+依赖版本基线：Electron 43、electron-vite 6、Vite 8、React 19、TypeScript 5、Vitest 5.1.2（peerDep 支持 Vite 8）、electron-builder 26；保留 `chokidar`、`electron-updater`、图标生成用 `sharp` + `png-to-ico`。移除 `express`、`cors`、`socket.io`、`socket.io-client`、`concurrently`（未使用）。本机需 Node 22.12+（electron-vite 6 与 Vitest 5 的 engines 要求）。
 
 ## 4. 目录结构
 
