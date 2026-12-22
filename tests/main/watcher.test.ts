@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const close = vi.fn()
 const on = vi.fn().mockReturnThis()
-const watch = vi.fn(() => ({ on, close }))
+const watch = vi.fn((_p: string, _o: unknown) => ({ on, close }))
 
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp/envswitch-test' } }))
-vi.mock('chokidar', () => ({ watch: (...args: any[]) => watch(...args) }))
+vi.mock('chokidar', () => ({ watch: (p: string, opts: unknown) => watch(p, opts) }))
 
 describe('watcher manager', () => {
   beforeEach(() => {

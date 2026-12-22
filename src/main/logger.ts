@@ -31,7 +31,7 @@ export function createLogger(logDir: string) {
   }
 
   function isUpdateRelatedError(reason: unknown): boolean {
-    const msg = (reason && (reason as Error).message) || String(reason)
+    const msg = String((reason as Error)?.message ?? reason)
     return /Cannot download|net::|ERR_UPDATER|Update check failed|electron-updater|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|ECONNRESET|status\s*\d{3}/i.test(msg)
   }
 
