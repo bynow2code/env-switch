@@ -4,102 +4,50 @@
   "description": "ENV 配置操作工具",
   "license": "MIT",
   "author": "EnvSwitch",
-  "main": "electron-main.js",
+  "main": "./out/main/index.js",
   "scripts": {
-    "client": "cd client && npm run dev",
-    "build": "cd client && npm run build",
+    "dev": "electron-vite dev",
+    "build": "npm run typecheck && electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
+    "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "gen-icons": "node gen-icons.js",
-    "electron-dev": "node gen-icons.js && npm run build && electron .",
-    "electron-build": "node gen-icons.js && npm run build && electron-builder --win --x64",
-    "electron-build-dir": "node gen-icons.js && npm run build && electron-builder --dir --win",
-    "electron-build-mac": "node gen-icons.js && npm run build && electron-builder --mac --x64 --arm64",
-    "electron-build-linux": "node gen-icons.js && npm run build && electron-builder --linux --x64",
-    "electron-build-linux-appimage": "node gen-icons.js && npm run build && electron-builder --linux --x64 -c.linux.target=AppImage",
-    "start": "electron ."
+    "build:win": "npm run gen-icons && npm run build && electron-builder --win --x64",
+    "build:win-appimage": "npm run gen-icons && npm run build && electron-builder --linux --x64 -c.linux.target=AppImage",
+    "build:mac": "npm run gen-icons && npm run build && electron-builder --mac --x64 --arm64",
+    "build:linux": "npm run gen-icons && npm run build && electron-builder --linux --x64",
+    "client": "npm run dev",
+    "electron-dev": "npm run dev",
+    "electron-build": "npm run build:win",
+    "electron-build-mac": "npm run build:mac",
+    "electron-build-linux": "npm run build:linux",
+    "electron-build-linux-appimage": "npm run build:win-appimage"
   },
   "dependencies": {
     "chokidar": "^3.6.0",
-    "cors": "^2.8.5",
-    "electron-updater": "^6.8.9",
-    "express": "^4.19.2",
-    "socket.io": "^4.8.3"
+    "electron-updater": "^6.8.9"
   },
   "devDependencies": {
-    "concurrently": "^8.2.2",
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
     "electron": "^43.2.0",
     "electron-builder": "^26.0.0",
+    "electron-vite": "^6.0.0",
+    "jsdom": "^26.0.0",
     "png-to-ico": "^3.0.1",
-    "sharp": "^0.35.0"
-  },
-  "build": {
-    "appId": "com.envswitch.app",
-    "productName": "EnvSwitch",
-    "icon": "client/public/logo-1024.png",
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "electron-main.js",
-      "preload.js",
-      "client/dist/**/*",
-      "package.json"
-    ],
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "client/public/logo.ico",
-      "artifactName": "EnvSwitch-${version}-Setup.${ext}"
-    },
-    "mac": {
-      "target": [
-        "dmg",
-        "zip"
-      ],
-      "icon": "client/public/logo-mac.png",
-      "category": "public.app-category.developer-tools",
-      "artifactName": "EnvSwitch-${version}-${arch}.${ext}"
-    },
-    "linux": {
-      "target": [
-        {
-          "target": "AppImage",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "deb",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "category": "Development",
-      "maintainer": "EnvSwitch",
-      "artifactName": "EnvSwitch-${version}-${arch}.${ext}",
-      "icon": "client/public/logo-1024.png",
-      "desktop": {
-        "entry": {
-          "Name": "EnvSwitch",
-          "GenericName": "ENV Config Manager",
-          "Categories": "Development;Utility;",
-          "StartupWMClass": "env-switch"
-        }
-      },
-      "synopsis": "ENV configuration switcher for .env files"
-    },
-    "nsis": {
-      "oneClick": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "installerIcon": "client/public/logo.ico",
-      "uninstallerIcon": "client/public/logo.ico"
-    }
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "sharp": "^0.35.0",
+    "typescript": "^5.7.2",
+    "vite": "^8.0.12",
+    "vitest": "^5.1.2"
   }
 }
