@@ -2,22 +2,22 @@
 # EnvSwitch .gitignore
 # 应用运行数据落在 Electron userData（不在仓库内）。
 # 本地依赖 / 构建产物 / 生成图标 / 环境变量 / 日志 / IDE 与系统文件均不进 git。
-# （原 client/.gitignore 已合并至此，避免规则分裂。）
 # ============================================================
 
 # 依赖
 node_modules/
 
-# 构建产物（实际产物为 client/dist 与 release/；根 dist/ 仅占位）
+# 构建产物（electron-vite 输出 out/，electron-builder 输出 release/）
+out/
+release/
 dist/
 dist-ssr/
-client/dist/
-release/
 
-# 图标：由 gen-icons.js 从 logo.svg 自动生成，构建前生成，无需进 git
-#      （源文件 logo.svg / logo-mac.svg / favicon.svg 必须进 git，仅忽略生成的 png/ico）
-client/public/*.png
-client/public/*.ico
+# 图标：由 gen-icons.js 从 SVG 自动生成到 build/，构建前生成，无需进 git
+# （源文件 logo.svg / logo-mac.svg / favicon.svg 在 src/renderer/public/ 必须进 git）
+build/*.png
+build/*.ico
+build/icons/
 
 # 环境变量
 .env

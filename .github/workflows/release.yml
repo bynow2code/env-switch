@@ -59,17 +59,12 @@ jobs:
           $ver = "${{ github.ref_name }}".TrimStart('v')
           npm version $ver --no-git-tag-version --allow-same-version
 
-      - name: 安装根目录依赖
-        # EnvSwitch 的 server 运行在主进程内（express 等均为根依赖），
-        # 因此无需像 easy-ops 那样再单独 npm ci 一个 server 子项目。
-        run: npm ci
-
-      - name: 安装前端依赖
-        working-directory: client
+      - name: 安装依赖
+        # 单一 package.json，无独立 client 子项目；三进程依赖均在根目录。
         run: npm ci
 
       - name: 构建并打包 Windows 安装包
-        # npm run electron-build = npm run build && electron-builder --win --x64
+        # npm run electron-build = build:win（gen-icons + build + electron-builder --win --x64）
         # GH_TOKEN 用于 action-gh-release 上传产物，以及 electron-updater 后续读取 GitHub Release。
         run: npm run electron-build
         env:
@@ -112,15 +107,11 @@ jobs:
           ver="${ver#v}"
           npm version "$ver" --no-git-tag-version --allow-same-version
 
-      - name: 安装根目录依赖
-        run: npm ci
-
-      - name: 安装前端依赖
-        working-directory: client
+      - name: 安装依赖
         run: npm ci
 
       - name: 构建并打包 macOS 安装包
-        # npm run electron-build-mac = npm run build && electron-builder --mac --x64 --arm64
+        # npm run electron-build-mac = build:mac（gen-icons + build + electron-builder --mac --x64 --arm64）
         run: npm run electron-build-mac
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -166,15 +157,11 @@ jobs:
           ver="${ver#v}"
           npm version "$ver" --no-git-tag-version --allow-same-version
 
-      - name: 安装根目录依赖
-        run: npm ci
-
-      - name: 安装前端依赖
-        working-directory: client
+      - name: 安装依赖
         run: npm ci
 
       - name: 构建并打包 Linux 安装包
-        # npm run electron-build-linux = npm run build && electron-builder --linux --x64
+        # npm run electron-build-linux = build:linux（gen-icons + build + electron-builder --linux --x64）
         # 产出 AppImage（通用，免安装直接跑）与 deb（Debian/Ubuntu 系），均 x64。
         run: npm run electron-build-linux
         env:

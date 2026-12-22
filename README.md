@@ -37,7 +37,7 @@ EnvSwitch 把这些 `.env` 集中管起来：
 | 🐧 **WSL 支持** | 兼容 Windows Subsystem for Linux 路径（`\\wsl.localhost\Ubuntu\...`） |
 | 🖥️ **桌面应用** | Electron 打包，Windows / macOS 独立运行，无需常开终端 |
 | 🔄 **自动更新** | 打包版本可检查 GitHub Release 上的新版本，更新日志按 Release 风格展示 |
-| 🔒 **系统分配端口** | 后端监听 `0` 号端口由系统分配，配合单实例锁，避免多实例串台 |
+| 🔒 **IPC 直连 + 单实例** | 渲染层通过 IPC 与主进程通信，配合单实例锁避免多实例串台 |
 | ℹ️ **应用信息** | 头部「App info」图标按钮打开关于弹窗，展示版本、运行模式、数据/日志路径与源码地址 |
 
 ## 怎么用
@@ -47,19 +47,21 @@ EnvSwitch 把这些 `.env` 集中管起来：
 - **使用发布版**：到 GitHub Releases 下载安装包。
   - **Windows**：下载 `.exe`（NSIS 安装包）双击安装。
   - **macOS**：下载 `.dmg`（同时提供 Intel 与 Apple Silicon 版本）。
-- **从源码构建（开发者）**：环境要求 Node.js >= 18、npm >= 9。
+  - **Linux**：下载 `.AppImage`（免安装）或 `.deb`（Debian/Ubuntu 系）。
+- **从源码构建（开发者）**：环境要求 Node.js >= 22.12、npm >= 10。
   ```bash
   npm install
-  cd client && npm install
   npm run electron-build        # 构建 Windows 安装包
   # 或（需在 macOS 环境下）
   npm run electron-build-mac    # 构建 macOS dmg + zip
+  # 或（Linux）
+  npm run electron-build-linux  # 构建 AppImage + deb
   ```
-- **本地开发调试**：以 Electron 窗口直接运行（内嵌服务端 + 构建后的前端）。
+- **本地开发调试**：以 Electron 窗口直接运行（electron-vite 三进程）。
   ```bash
   npm run electron-dev
   ```
-  它会自动生成图标、构建前端并启动 Electron 窗口，应用后端运行在窗口内（系统分配端口）。
+  它会自动生成图标、构建三进程并启动 Electron 窗口，渲染层通过 IPC 与主进程通信。
 
 ### 2. 添加项目
 
@@ -99,7 +101,7 @@ EnvSwitch 把这些 `.env` 集中管起来：
 | Windows 10/11 | ✅ | NSIS 安装包（`.exe`） |
 | macOS（Intel） | ✅ | `.dmg` / `.zip` |
 | macOS（Apple Silicon） | ✅ | `.dmg` / `.zip` |
-| Linux | 🔧 | 未提供对应包体 |
+| Linux | ✅ | AppImage（免安装）/ `.deb`（Debian/Ubuntu 系） |
 
 ## 常见问题
 

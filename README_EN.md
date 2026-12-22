@@ -35,9 +35,9 @@ In short, it's a **"switcher + manager" for `.env`** that turns repetitive envir
 | 🔃 **Manual refresh** | The header "Refresh data" button manually re-fetches all projects, covering cases like WSL where changes can't be auto-detected |
 | ⚙️ **Settings** | The header "Settings" icon button opens a settings dialog where you can adjust the WSL polling interval, etc. |
 | 🐧 **WSL support** | Compatible with Windows Subsystem for Linux paths (`\\wsl.localhost\Ubuntu\...`) |
-| 🖥️ **Desktop app** | Packaged with Electron; runs standalone on Windows / macOS without keeping a terminal open |
+| 🖥️ **Desktop app** | Packaged with Electron; runs standalone on Windows / macOS / Linux without keeping a terminal open |
 | 🔄 **Auto-update** | Packaged builds can check GitHub Releases for new versions; release notes are shown in release style |
-| 🔒 **OS-assigned port** | The backend listens on port `0` (OS-assigned), combined with a single-instance lock to avoid port clashes / cross-talk between instances |
+| 🔒 **IPC bridge + single instance** | The renderer talks to the main process over IPC, combined with a single-instance lock to avoid cross-talk between instances |
 | ℹ️ **App info** | The header "App info" icon button opens an about dialog showing version, run mode, data/log paths, and source URL |
 
 ## How to use
@@ -47,19 +47,21 @@ In short, it's a **"switcher + manager" for `.env`** that turns repetitive envir
 - **Released builds**: download from GitHub Releases.
   - **Windows**: download the `.exe` (NSIS installer) and double-click to install.
   - **macOS**: download the `.dmg` (both Intel and Apple Silicon builds are provided).
-- **Build from source (developers)**: requires Node.js >= 18 and npm >= 9.
+  - **Linux**: download the `.AppImage` (portable) or `.deb` (Debian/Ubuntu).
+- **Build from source (developers)**: requires Node.js >= 22.12 and npm >= 10.
   ```bash
   npm install
-  cd client && npm install
   npm run electron-build        # build the Windows installer
   # or (must run on macOS)
   npm run electron-build-mac    # build the macOS dmg + zip
+  # or (Linux)
+  npm run electron-build-linux  # build AppImage + deb
   ```
-- **Local development**: run directly in an Electron window (embedded server + built frontend).
+- **Local development**: run directly in an Electron window (electron-vite three-process setup).
   ```bash
   npm run electron-dev
   ```
-  It auto-generates icons, builds the frontend, and launches the Electron window; the app backend runs inside the window (OS-assigned port).
+  It auto-generates icons, builds all three processes, and launches the Electron window; the renderer talks to the main process over IPC.
 
 ### 2. Add a project
 
@@ -99,7 +101,7 @@ In short, it's a **"switcher + manager" for `.env`** that turns repetitive envir
 | Windows 10/11 | ✅ | NSIS installer (`.exe`) |
 | macOS (Intel) | ✅ | `.dmg` / `.zip` |
 | macOS (Apple Silicon) | ✅ | `.dmg` / `.zip` |
-| Linux | 🔧 | No package provided |
+| Linux | ✅ | AppImage (portable) / `.deb` (Debian/Ubuntu) |
 
 ## FAQ
 
