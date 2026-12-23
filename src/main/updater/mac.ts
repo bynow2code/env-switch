@@ -96,7 +96,14 @@ export function registerMacUpdater(deps: MacUpdaterDeps): void {
 
   let pendingRelease: Release | null = null
   let extractedAppPath: string | null = null
+  let extractedVersion: string | null = null
   let workDir: string | null = null
+  // 使待安装产物与 pendingRelease 失效，避免 check 新版本后误装旧解压包
+  const invalidateDownload = (): void => {
+    extractedAppPath = null
+    extractedVersion = null
+    workDir = null
+  }
 
   const openReleasePage = async (url: string): Promise<void> => { await shell.openExternal(url) }
 
@@ -112,6 +119,8 @@ export function registerMacUpdater(deps: MacUpdaterDeps): void {
         log(`[UPDATE-MAC] 已是最新版本 ${current}`)
         send({ type: 'not-available', version: current })
       } else {
+        // 新 release 到来时作废旧版本的解压产物
+        if (pendingRelease && pendingRelease.tag !== release.tag) invalidateDownload()
         pendingRelease = release
         log(`[UPDATE-MAC] 发现新版本 ${release.tag}`)
         send({ type: 'available', version: release.tag.replace(/^v/i, ''), releaseNotes: '' })
@@ -130,6 +139,7 @@ export function registerMacUpdater(deps: MacUpdaterDeps): void {
       return
     }
     const release = pendingRelease
+    invalidateDownload() // 新一轮下载作废旧产物
     const arch = process.arch === 'arm64' ? 'arm64' : 'x64'
     // 严格匹配当前架构，绝不静默装错架构的包
     const asset = release.assets.find((a) => a.name.endsWith(`${arch}.zip`))
@@ -190,9 +200,11 @@ export function registerMacUpdater(deps: MacUpdaterDeps): void {
       const appBundle = (await fs.readdir(extractDir)).find((n) => n.endsWith('.app'))
       if (!appBundle) throw new Error('更新包中未找到 .app')
       extractedAppPath = path.join(extractDir, appBundle)
+      extractedVersion = release.tag
       log(`[UPDATE-MAC] 下载、校验并解压完成，新 .app: ${extractedAppPath}`)
       send({ type: 'downloaded', version: release.tag.replace(/^v/i, '') })
     } catch (e) {
+      invalidateDownload()
       log(`[UPDATE-MAC] download-update 失败: ${e instanceof Error ? e.message : String(e)}`)
       send({ type: 'error', message: e instanceof Error ? e.message : String(e) })
       await openReleasePage(release.htmlUrl).catch(() => undefined)
@@ -202,7 +214,8 @@ export function registerMacUpdater(deps: MacUpdaterDeps): void {
   ipcMain.handle(IPC_CHANNELS.UPDATE_START, () => {
     void (async () => {
       if (!pendingRelease) { send({ type: 'error', message: '请先检查更新' }); return }
-      if (!extractedAppPath || !workDir) {
+      if (!extractedAppPath || !workDir || extractedVersion !== pendingRelease.tag) {
+        send({ type: 'error', message: '没有与当前版本匹配的已下载更新包，请重新下载' })
         await openReleasePage(pendingRelease.htmlUrl).catch(() => undefined)
         return
       }
@@ -214,6 +227,11 @@ export function registerMacUpdater(deps: MacUpdaterDeps): void {
         return
       }
       const appPath = deriveAppPath(app.getAppPath())
+      if (!appPath) {
+        send({ type: 'error', message: '无法确定应用安装位置，已打开下载页面，请手动替换应用' })
+        await openReleasePage(pendingRelease.htmlUrl).catch(() => undefined)
+        return
+      }
       const writable = await canWrite(path.dirname(appPath))
       const action = decideMacUpdateAction({ appPath, canWriteTarget: writable })
       if (action === 'manual-download') {
@@ -225,9 +243,15 @@ export function registerMacUpdater(deps: MacUpdaterDeps): void {
       const script = buildReplaceScript({
         appPath, extractedAppPath, workDir, errorFile: MAC_UPDATE_ERROR_FILE
       })
-      const scriptPath = path.join(os.tmpdir(), `envswitch-replace-${Date.now()}.sh`)
-      await fs.writeFile(scriptPath, script, { mode: 0o755 })
+      // 随机文件名 + 独占创建，避免可预测路径的 symlink 抢占
+      const scriptPath = path.join(os.tmpdir(), `envswitch-replace-${Date.now()}-${Math.random().toString(36).slice(2)}.sh`)
+      await fs.writeFile(scriptPath, script, { mode: 0o755, flag: 'wx' })
       const child = spawn('/bin/sh', [scriptPath], { detached: true, stdio: 'ignore' })
+      // spawn 失败必须处理，否则未处理的 'error' 事件触发致命框
+      await new Promise<void>((resolve, reject) => {
+        child.once('error', reject)
+        child.once('spawn', () => resolve())
+      })
       child.unref()
       app.quit()
     })().catch((e) => {
@@ -249,22 +273,40 @@ async function pipeline(
   const reader = response.body!.getReader()
   const out = createWriteStream(destPath)
   let received = 0
+  // 创建写流后立即挂 error 监听，避免写失败触发未处理的 'error' 事件
+  let writeError: Error | null = null
+  const onError = (e: Error): void => { writeError = e }
+  out.on('error', onError)
+  const waitDrainOrError = (): Promise<void> => new Promise<void>((resolve, reject) => {
+    const cleanup = (): void => { out.off('drain', onDrain); out.off('error', onFail); out.off('close', onFail) }
+    const onDrain = (): void => { cleanup(); resolve() }
+    const onFail = (): void => { cleanup(); reject(writeError || new Error('写入流提前关闭')) }
+    out.once('drain', onDrain)
+    out.once('error', onFail)
+    out.once('close', onFail)
+  })
   try {
     while (true) {
+      if (writeError) throw writeError
       const { done, value } = await reader.read()
       if (done) break
       armIdleTimer?.()
       received += value.byteLength
       if (onProgress && totalBytes > 0) onProgress(Math.min(100, Math.round((received / totalBytes) * 100)))
-      if (!out.write(Buffer.from(value))) await new Promise<void>((r) => out.once('drain', r))
+      if (!out.write(Buffer.from(value))) await waitDrainOrError()
     }
     await new Promise<void>((resolve, reject) => {
-      out.end(() => resolve())
-      out.once('error', reject)
+      const cleanup = (): void => { out.off('error', onEndError); out.off('close', onEndError) }
+      const onEndError = (): void => { cleanup(); reject(writeError || new Error('写入流提前关闭')) }
+      out.once('error', onEndError)
+      out.once('close', onEndError)
+      out.end(() => { cleanup(); resolve() })
     })
   } catch (e) {
     reader.cancel().catch(() => undefined)
     out.destroy()
-    throw e
+    throw writeError || e
+  } finally {
+    out.off('error', onError)
   }
 }

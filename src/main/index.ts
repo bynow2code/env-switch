@@ -7,6 +7,7 @@ import { createProjectService } from './services/project'
 import { createWatcherManager } from './services/watcher'
 import { registerIpc } from './ipc'
 import { createMainWindow } from './window'
+import { consumeMacUpdateError } from './updater/mac'
 
 const REAL_USER_DATA = app.getPath('userData')
 
@@ -107,6 +108,10 @@ if (!gotLock) {
       try { watchers.setup(p.id, p.dir) }
       catch (e) { logErr('WATCHER', '恢复监控失败', p.dir, e) }
     }
+
+    // 读取上次 mac 后台替换脚本的失败现场（消费后清除），便于诊断
+    const macUpdateError = consumeMacUpdateError()
+    if (macUpdateError) logErr('UPDATE-MAC', '上次自动更新失败:', macUpdateError)
 
     log('[MAIN] EnvSwitch 启动完成')
 

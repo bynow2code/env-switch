@@ -14,10 +14,12 @@ describe('version helpers', () => {
     expect(isNewer('2.0.0', '1.9.9')).toBe(false)
   })
 
-  it('deriveAppPath strips to .app level', () => {
+  it('deriveAppPath strips to .app level and returns null when boundary unknown', () => {
     expect(deriveAppPath('/Applications/EnvSwitch.app/Contents/Resources/app.asar'))
       .toBe('/Applications/EnvSwitch.app')
-    expect(deriveAppPath('/tmp/other')).toBe('/tmp/other')
+    expect(deriveAppPath('/Applications/EnvSwitch.app/Contents/Resources/app'))
+      .toBe('/Applications/EnvSwitch.app')
+    expect(deriveAppPath('/tmp/other')).toBeNull()
   })
 
   it('parseLatestMacChecksums extracts url -> sha512 map', () => {
@@ -39,12 +41,14 @@ describe('version helpers', () => {
     expect(parseLatestMacChecksums('')).toEqual({})
   })
 
-  it('decideMacUpdateAction checks /Applications and write permission', () => {
+  it('decideMacUpdateAction checks /Applications/.app and write permission', () => {
     expect(decideMacUpdateAction({ appPath: '/Applications/EnvSwitch.app', canWriteTarget: true }))
       .toBe('auto-replace')
     expect(decideMacUpdateAction({ appPath: '/Applications/EnvSwitch.app', canWriteTarget: false }))
       .toBe('manual-download')
     expect(decideMacUpdateAction({ appPath: '/Users/me/EnvSwitch.app', canWriteTarget: true }))
+      .toBe('manual-download')
+    expect(decideMacUpdateAction({ appPath: '/Applications/EnvSwitch.app/Contents/Resources/app', canWriteTarget: true }))
       .toBe('manual-download')
   })
 
@@ -57,7 +61,10 @@ describe('version helpers', () => {
     })
     expect(script).toContain("#!/bin/sh")
     expect(script).toContain("'/Applications/EnvSwitch.app.new'")
-    expect(script.indexOf('ditto')).toBeLessThan(script.indexOf('rm -rf'))
+    expect(script).toContain("'/Applications/EnvSwitch.app.old'")
+    expect(script.indexOf('ditto')).toBeLessThan(script.indexOf('mv '))
+    // 替换失败时回滚 .old
+    expect(script).toContain('已回滚')
     expect(script).toContain('xattr -dr com.apple.quarantine')
     expect(script).toContain('open ')
     expect(script).toContain('rm -f "$0"')

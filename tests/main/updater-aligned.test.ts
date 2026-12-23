@@ -20,8 +20,9 @@ const mocks = vi.hoisted(() => {
     setFeedURL: vi.fn(),
     execFileSync: vi.fn((_a?: unknown, _b?: unknown, _c?: unknown) => undefined),
     spawn: vi.fn((_a?: unknown, _b?: unknown, _c?: unknown) => ({ on: vi.fn(), unref: vi.fn() })),
-    canUseSystemdRun: vi.fn((_a?: unknown) => true),
-    planRelaunch: vi.fn((_a?: unknown) => ({ command: 'systemd-run', args: ['--user', '--collect', '--no-block', '/opt/App.AppImage'] })),
+    resolveSystemdRunPath: vi.fn((_a?: unknown) => '/usr/bin/systemd-run'),
+    // 透传 input.target，验证 destination 真实传入 systemd-run（而非写死路径）
+    planRelaunch: vi.fn((input: any) => ({ command: '/usr/bin/systemd-run', args: ['--user', '--collect', '--no-block', input?.target] })),
     autoUpdater: {
       on, off, emit,
       checkForUpdates: vi.fn(),
@@ -46,8 +47,8 @@ vi.mock('node:fs', async (importOriginal) => {
   return { ...actual, default: { ...actual, existsSync: vi.fn(() => true) } }
 })
 vi.mock('../../src/main/updater/linuxRelaunch', () => ({
-  canUseSystemdRun: (...a: any[]) => mocks.canUseSystemdRun(...a),
-  planRelaunch: (...a: any[]) => mocks.planRelaunch(...a)
+  resolveSystemdRunPath: (...a: any[]) => mocks.resolveSystemdRunPath(...a),
+  planRelaunch: (input: any) => mocks.planRelaunch(input)
 }))
 
 import { registerWinLinuxUpdater } from '../../src/main/updater/win-linux'
@@ -119,40 +120,85 @@ describe('win-linux updater (aligned with easy-ops)', () => {
     expect(mocks.autoUpdater.quitAndInstall).toHaveBeenCalledWith(false, true)
   })
 
-  it('Linux install only swaps file then relaunches via systemd-run when renamed', () => {
+  it('Linux AppImage install swaps file then relaunches via absolute systemd-run with destination', () => {
     Object.defineProperty(process, 'platform', { value: 'linux' })
+    process.env.APPIMAGE = '/opt/EnvSwitch.AppImage'
     const { deps, handlers, app } = makeDeps('linux')
     registerWinLinuxUpdater(deps)
     mocks.autoUpdater.quitAndInstall.mockImplementation(() => {
       mocks.autoUpdater.emit('appimage-filename-updated', '/opt/EnvSwitch-2.0.0.AppImage')
+      mocks.autoUpdater.emit('before-quit-for-update')
     })
     handlers.get(IPC_CHANNELS.UPDATE_START)!()
     expect(mocks.autoUpdater.autoRunAppAfterInstall).toBe(false)
     expect(app.releaseSingleInstanceLock).toHaveBeenCalled()
     expect(mocks.autoUpdater.quitAndInstall).toHaveBeenCalled()
-    expect(mocks.execFileSync).toHaveBeenCalledWith('systemd-run', expect.arrayContaining(['--user', '--collect', '--no-block']), expect.anything())
+    expect(mocks.planRelaunch).toHaveBeenCalledWith(expect.objectContaining({
+      target: '/opt/EnvSwitch-2.0.0.AppImage', hasSystemdRun: true
+    }))
+    expect(mocks.execFileSync).toHaveBeenCalledWith(
+      '/usr/bin/systemd-run',
+      expect.arrayContaining(['--user', '--collect', '--no-block', '/opt/EnvSwitch-2.0.0.AppImage']),
+      expect.anything()
+    )
+    delete process.env.APPIMAGE
   })
 
-  it('Linux install does NOT relaunch when file was not renamed (install failed)', () => {
+  it('Linux AppImage same-name overwrite (no rename event) still relaunches using APPIMAGE', () => {
     Object.defineProperty(process, 'platform', { value: 'linux' })
+    process.env.APPIMAGE = '/opt/EnvSwitch.AppImage'
     const { deps, handlers } = makeDeps('linux')
+    registerWinLinuxUpdater(deps)
+    mocks.autoUpdater.quitAndInstall.mockImplementation(() => {
+      mocks.autoUpdater.emit('before-quit-for-update')
+    })
+    handlers.get(IPC_CHANNELS.UPDATE_START)!()
+    expect(mocks.execFileSync).toHaveBeenCalledWith(
+      '/usr/bin/systemd-run',
+      expect.arrayContaining(['--user', '--collect', '--no-block', '/opt/EnvSwitch.AppImage']),
+      expect.anything()
+    )
+    delete process.env.APPIMAGE
+  })
+
+  it('Linux install does NOT relaunch or release lock when install failed', () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' })
+    process.env.APPIMAGE = '/opt/EnvSwitch.AppImage'
+    const { deps, handlers, app } = makeDeps('linux')
     registerWinLinuxUpdater(deps)
     handlers.get(IPC_CHANNELS.UPDATE_START)!()
     expect(mocks.autoUpdater.quitAndInstall).toHaveBeenCalled()
+    expect(app.releaseSingleInstanceLock).not.toHaveBeenCalled()
     expect(mocks.execFileSync).not.toHaveBeenCalled()
     expect(mocks.spawn).not.toHaveBeenCalled()
+    delete process.env.APPIMAGE
+  })
+
+  it('Linux deb package keeps autoRunAppAfterInstall so electron-updater relaunches', () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' })
+    delete process.env.APPIMAGE
+    const { deps, handlers, app } = makeDeps('linux')
+    registerWinLinuxUpdater(deps)
+    handlers.get(IPC_CHANNELS.UPDATE_START)!()
+    expect(mocks.autoUpdater.autoRunAppAfterInstall).toBe(true)
+    expect(mocks.autoUpdater.quitAndInstall).toHaveBeenCalledWith(false, true)
+    expect(app.releaseSingleInstanceLock).not.toHaveBeenCalled()
+    expect(mocks.execFileSync).not.toHaveBeenCalled()
   })
 
   it('Linux relaunch falls back to detached spawn when systemd-run fails', () => {
     Object.defineProperty(process, 'platform', { value: 'linux' })
+    process.env.APPIMAGE = '/opt/EnvSwitch.AppImage'
     const { deps, handlers } = makeDeps('linux')
     registerWinLinuxUpdater(deps)
     mocks.execFileSync.mockImplementation(() => { throw new Error('no dbus') })
     mocks.autoUpdater.quitAndInstall.mockImplementation(() => {
       mocks.autoUpdater.emit('appimage-filename-updated', '/opt/EnvSwitch-2.0.0.AppImage')
+      mocks.autoUpdater.emit('before-quit-for-update')
     })
     handlers.get(IPC_CHANNELS.UPDATE_START)!()
     expect(mocks.spawn).toHaveBeenCalledWith('/opt/EnvSwitch-2.0.0.AppImage', [], expect.objectContaining({ detached: true }))
+    delete process.env.APPIMAGE
   })
 
   it('ignores re-entrant check and download', async () => {

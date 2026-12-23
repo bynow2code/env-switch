@@ -22,9 +22,10 @@ export function isNewer(current: string, remote: string): boolean {
   return compareVersions(current, remote) < 0
 }
 
-/** 把 app.getAppPath() 剥到 .app 层级；剥不掉时原样返回，便于上层走手动下载回退 */
-export function deriveAppPath(appPath: string): string {
-  return appPath.replace(/\/Contents\/Resources\/app\.asar$/, '')
+/** 把 app.getAppPath() 剥到 .app 层级；无法确认 .app 边界时返回 null，交给上层走手动下载 */
+export function deriveAppPath(appPath: string): string | null {
+  const match = appPath.match(/^(.*\.app)\/Contents\/Resources\/app(?:\.asar)?$/)
+  return match ? match[1] : null
 }
 
 /** 单引号包裹，彻底关闭 shell 展开（路径可能含外部可控片段） */
@@ -53,9 +54,11 @@ export function buildReplaceScript(input: {
     ' sleep 1',
     'done',
     `ditto ${q(extractedAppPath)} ${q(staged)} || fail '拷贝新版本失败'`,
-    `rm -rf ${q(appPath)}`,
-    `mv ${q(staged)} ${q(appPath)} || fail '替换新版本失败'`,
+    // 先把旧包挪到 .old 作备份，替换失败可回滚，成功后再删备份
+    `mv ${q(appPath)} ${q(`${appPath}.old`)} || fail '备份旧版本失败'`,
+    `mv ${q(staged)} ${q(appPath)} || { mv ${q(`${appPath}.old`)} ${q(appPath)}; fail '替换新版本失败，已回滚'; }`,
     `xattr -dr com.apple.quarantine ${q(appPath)} 2>/dev/null || true`,
+    `rm -rf ${q(`${appPath}.old`)}`,
     `open ${q(appPath)}`,
     `rm -rf ${q(workDir)}`,
     'rm -f "$0"'
@@ -83,7 +86,7 @@ export function parseLatestMacChecksums(yml: string): Record<string, string> {
 export type MacUpdateAction = 'auto-replace' | 'manual-download'
 
 export function decideMacUpdateAction(input: { appPath: string; canWriteTarget: boolean }): MacUpdateAction {
-  const inApplications = input.appPath.startsWith('/Applications/') || input.appPath === '/Applications'
+  const inApplications = input.appPath.startsWith('/Applications/') && input.appPath.endsWith('.app')
   if (!inApplications) return 'manual-download'
   if (!input.canWriteTarget) return 'manual-download'
   return 'auto-replace'

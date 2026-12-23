@@ -11,9 +11,18 @@ export interface RelaunchPlan {
   args: string[]
 }
 
+export function resolveSystemdRunPath(input: {
+  exists: (filePath: string) => boolean
+  env: Record<string, string | undefined>
+}): string | null {
+  if (!input.env['DBUS_SESSION_BUS_ADDRESS']) return null
+  if (input.exists('/usr/bin/systemd-run')) return '/usr/bin/systemd-run'
+  if (input.exists('/bin/systemd-run')) return '/bin/systemd-run'
+  return null
+}
+
 export function canUseSystemdRun(input: { exists: (filePath: string) => boolean; env: Record<string, string | undefined> }): boolean {
-  if (!input.env['DBUS_SESSION_BUS_ADDRESS']) return false
-  return input.exists('/usr/bin/systemd-run') || input.exists('/bin/systemd-run')
+  return resolveSystemdRunPath(input) !== null
 }
 
 export function planRelaunch(input: {
@@ -21,8 +30,11 @@ export function planRelaunch(input: {
   unitName: string
   hasSystemdRun: boolean
   env: Record<string, string | undefined>
+  systemdRunPath?: string | null
 }): RelaunchPlan {
   if (!input.hasSystemdRun) return { command: input.target, args: [] }
+  // 用验证过的绝对路径，避免 PATH 前段被同名程序劫持
+  const command = input.systemdRunPath || 'systemd-run'
   // --no-block：任务入队即返回，调用方是马上要退出的进程，不能久等
   const args = ['--user', '--collect', '--no-block', `--unit=${input.unitName}`]
   for (const name of PASSTHROUGH_ENV) {
@@ -30,5 +42,5 @@ export function planRelaunch(input: {
     if (value) args.push(`--setenv=${name}=${value}`)
   }
   args.push(input.target)
-  return { command: 'systemd-run', args }
+  return { command, args }
 }

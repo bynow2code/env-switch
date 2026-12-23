@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createHash } from 'node:crypto'
+import { app } from 'electron'
 import { IPC_CHANNELS } from '../../src/shared/types'
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   execFile: vi.fn((_a?: unknown, _b?: unknown, _c?: unknown): unknown => undefined),
-  spawn: vi.fn((_a?: unknown, _b?: unknown, _c?: unknown) => ({ unref: vi.fn() })),
+  spawn: vi.fn((_a?: unknown, _b?: unknown, _c?: unknown) => ({
+    once: (ev: string, cb: () => void) => { if (ev === 'spawn') setTimeout(cb, 0); return {} },
+    unref: vi.fn()
+  })),
   openExternal: vi.fn(),
   writeFile: vi.fn(),
   mkdtemp: vi.fn(async (_p?: unknown) => '/tmp/envswitch-update-abc'),
@@ -95,12 +99,28 @@ function makeResponse(body: string, status = 200): any {
 
 const zipContent = 'ZIPDATA'
 const zipSha512 = createHash('sha512').update(zipContent).digest('base64')
-const manifest = `version: 2.0.0\nfiles:\n  - url: EnvSwitch-2.0.0-${process.arch}.zip\n    sha512: ${zipSha512}\n    size: 7\n`
+// 固定 x64 文件名，避免与 beforeEach 里设置的 process.arch 在 arm64 机器上不一致
+const manifest = `version: 2.0.0\nfiles:\n  - url: EnvSwitch-2.0.0-x64.zip\n    sha512: ${zipSha512}\n    size: 7\n`
+
+function makeOut(): any {
+  const out: any = {
+    write: vi.fn(() => true),
+    once: vi.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
+    end: vi.fn((cb: () => void) => cb()),
+    destroy: vi.fn()
+  }
+  return out
+}
 
 describe('mac updater (aligned with easy-ops, sha512 verification)', () => {
   const origArch = process.arch
+  const origGetAppPath = app.getAppPath
   beforeEach(() => {
+    app.getAppPath = origGetAppPath
     vi.clearAllMocks()
+    mocks.fetch.mockReset()
     Object.defineProperty(process, 'arch', { value: 'x64' })
     global.fetch = mocks.fetch as any
     mocks.access.mockResolvedValue(undefined)
@@ -149,8 +169,7 @@ describe('mac updater (aligned with easy-ops, sha512 verification)', () => {
         return {}
       }
     }))
-    const out: any = { write: vi.fn(() => true), once: vi.fn(), end: vi.fn((cb: () => void) => cb()) }
-    mocks.createWriteStream.mockReturnValue(out)
+    mocks.createWriteStream.mockReturnValue(makeOut())
     await handlers.get(IPC_CHANNELS.UPDATE_DOWNLOAD)!()
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'downloaded', version: '2.0.0' }))
     expect(mocks.execFile).toHaveBeenCalledWith('ditto', expect.arrayContaining(['-x', '-k']), expect.any(Function))
@@ -170,10 +189,116 @@ describe('mac updater (aligned with easy-ops, sha512 verification)', () => {
         return {}
       }
     }))
-    mocks.createWriteStream.mockReturnValue({ write: vi.fn(() => true), once: vi.fn(), end: vi.fn((cb: () => void) => cb()) })
+    mocks.createWriteStream.mockReturnValue(makeOut())
     await handlers.get(IPC_CHANNELS.UPDATE_DOWNLOAD)!()
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('sha512') }))
     expect(mocks.openExternal).toHaveBeenCalled()
     expect(mocks.execFile).not.toHaveBeenCalled()
+  })
+
+  it('UPDATE_START auto-replaces after successful download+check', async () => {
+    const { deps, handlers, send } = makeDeps()
+    registerMacUpdater(deps)
+    mocks.fetch.mockResolvedValueOnce(releaseJson())
+    await handlers.get(IPC_CHANNELS.UPDATE_CHECK)!()
+    mocks.fetch.mockResolvedValueOnce(makeResponse(manifest)).mockResolvedValueOnce(makeResponse(zipContent))
+    mocks.createReadStream.mockImplementation(() => ({
+      on: (ev: string, fn: (...a: any[]) => void) => {
+        if (ev === 'data') setTimeout(() => fn(Buffer.from(zipContent)), 0)
+        if (ev === 'end') setTimeout(() => fn(), 1)
+        return {}
+      }
+    }))
+    mocks.createWriteStream.mockReturnValue(makeOut())
+    await handlers.get(IPC_CHANNELS.UPDATE_DOWNLOAD)!()
+    handlers.get(IPC_CHANNELS.UPDATE_START)!()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(mocks.writeFile).toHaveBeenCalledWith(
+      expect.stringContaining('envswitch-replace-'),
+      expect.stringContaining('xattr -dr com.apple.quarantine'),
+      { mode: 0o755, flag: 'wx' }
+    )
+    expect(mocks.spawn).toHaveBeenCalledWith('/bin/sh', expect.any(Array), expect.objectContaining({ detached: true }))
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }))
+  })
+
+  it('download handles write-stream error without unhandled error or hanging (Critical #1)', async () => {
+    const { deps, handlers, send } = makeDeps()
+    registerMacUpdater(deps)
+    mocks.fetch.mockResolvedValueOnce(releaseJson())
+    await handlers.get(IPC_CHANNELS.UPDATE_CHECK)!()
+    mocks.fetch.mockResolvedValueOnce(makeResponse(manifest)).mockResolvedValueOnce(makeResponse(zipContent))
+    mocks.createReadStream.mockImplementation(() => ({
+      on: (ev: string, fn: (...a: any[]) => void) => {
+        if (ev === 'data') setTimeout(() => fn(Buffer.from(zipContent)), 0)
+        if (ev === 'end') setTimeout(() => fn(), 1)
+        return {}
+      }
+    }))
+    // 模拟写流背压后触发 error（磁盘满）
+    const out: any = {
+      write: vi.fn(() => false),
+      on: vi.fn(),
+      off: vi.fn(),
+      once: vi.fn((ev: string, cb: (...a: any[]) => void) => {
+        if (ev === 'error') setTimeout(() => cb(new Error('ENOSPC')), 0)
+        return out
+      }),
+      end: vi.fn((cb: () => void) => cb()),
+      destroy: vi.fn()
+    }
+    mocks.createWriteStream.mockReturnValue(out)
+    await handlers.get(IPC_CHANNELS.UPDATE_DOWNLOAD)!()
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }))
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'downloaded' }))
+  })
+
+  it('UPDATE_START rejects stale extracted version after a new check (Critical #2)', async () => {
+    const { deps, handlers, send } = makeDeps()
+    registerMacUpdater(deps)
+    mocks.fetch.mockResolvedValueOnce(releaseJson())
+    await handlers.get(IPC_CHANNELS.UPDATE_CHECK)!()
+    mocks.fetch.mockResolvedValueOnce(makeResponse(manifest)).mockResolvedValueOnce(makeResponse(zipContent))
+    mocks.createReadStream.mockImplementation(() => ({
+      on: (ev: string, fn: (...a: any[]) => void) => {
+        if (ev === 'data') setTimeout(() => fn(Buffer.from(zipContent)), 0)
+        if (ev === 'end') setTimeout(() => fn(), 1)
+        return {}
+      }
+    }))
+    mocks.createWriteStream.mockReturnValue(makeOut())
+    await handlers.get(IPC_CHANNELS.UPDATE_DOWNLOAD)!()
+    // 模拟又 check 到 v2.1.0
+    mocks.fetch.mockResolvedValueOnce({
+      ok: true, status: 200,
+      json: async () => ({ tag_name: 'v2.1.0', html_url: 'https://x', assets: [] })
+    })
+    await handlers.get(IPC_CHANNELS.UPDATE_CHECK)!()
+    handlers.get(IPC_CHANNELS.UPDATE_START)!()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('没有与当前版本匹配') }))
+    expect(mocks.spawn).not.toHaveBeenCalled()
+  })
+
+  it('UPDATE_START manual-download when app is not under /Applications', async () => {
+    const { deps, handlers, send } = makeDeps()
+    registerMacUpdater(deps)
+    app.getAppPath = () => '/Users/me/EnvSwitch.app/Contents/Resources/app.asar'
+    mocks.fetch.mockResolvedValueOnce(releaseJson())
+    await handlers.get(IPC_CHANNELS.UPDATE_CHECK)!()
+    mocks.fetch.mockResolvedValueOnce(makeResponse(manifest)).mockResolvedValueOnce(makeResponse(zipContent))
+    mocks.createReadStream.mockImplementation(() => ({
+      on: (ev: string, fn: (...a: any[]) => void) => {
+        if (ev === 'data') setTimeout(() => fn(Buffer.from(zipContent)), 0)
+        if (ev === 'end') setTimeout(() => fn(), 1)
+        return {}
+      }
+    }))
+    mocks.createWriteStream.mockReturnValue(makeOut())
+    await handlers.get(IPC_CHANNELS.UPDATE_DOWNLOAD)!()
+    handlers.get(IPC_CHANNELS.UPDATE_START)!()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('不支持自动更新') }))
+    expect(mocks.spawn).not.toHaveBeenCalled()
   })
 })

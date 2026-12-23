@@ -10,7 +10,7 @@ import type { Logger } from '../logger'
 import { IPC_CHANNELS } from '../../shared/types'
 import type { Progress, UpdateEvent } from './progress'
 import { withTimeout } from './net'
-import { canUseSystemdRun, planRelaunch } from './linuxRelaunch'
+import { resolveSystemdRunPath, planRelaunch } from './linuxRelaunch'
 
 const GH_OWNER = 'bynow2code'
 const GH_REPO = 'env-switch'
@@ -29,13 +29,15 @@ export interface UpdaterCommonDeps {
  * 否则本进程所属 unit 结束时的 cgroup 清场会把还没交到 systemd 的请求一起杀掉。
  * 失败退回普通 detached 启动。 */
 function relaunch(target: string): void {
+  const systemdRunPath = resolveSystemdRunPath({ exists: existsSync, env: process.env })
   const plan = planRelaunch({
     target,
     unitName: `envswitch-relaunch-${Date.now()}`,
-    hasSystemdRun: canUseSystemdRun({ exists: existsSync, env: process.env }),
+    hasSystemdRun: systemdRunPath !== null,
+    systemdRunPath,
     env: process.env
   })
-  if (plan.command === 'systemd-run') {
+  if (plan.command !== target) {
     try {
       execFileSync(plan.command, plan.args, { stdio: 'ignore', timeout: 5000 })
       return
@@ -53,11 +55,7 @@ export function registerWinLinuxUpdater(deps: UpdaterCommonDeps & { isAppImage?:
 
   autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = true
-  if (!autoUpdater.setFeedURL) {
-    // 已由 electron-builder.yml 的 publish 提供 GitHub 源；这里仅作显式兜底
-  } else {
-    autoUpdater.setFeedURL({ provider: 'github', owner: GH_OWNER, repo: GH_REPO })
-  }
+  autoUpdater.setFeedURL({ provider: 'github', owner: GH_OWNER, repo: GH_REPO })
   log('[UPDATE] feedURL 已设置: provider=github, owner=bynow2code, repo=env-switch')
 
   autoUpdater.on('checking-for-update', () => { log('[UPDATE] checking-for-update'); send({ type: 'checking' }) })
@@ -106,23 +104,43 @@ export function registerWinLinuxUpdater(deps: UpdaterCommonDeps & { isAppImage?:
 
   ipcMain.handle(IPC_CHANNELS.UPDATE_START, () => {
     try {
-      // Windows：NSIS 装完自己会把应用拉起来；Linux：只换文件，重启交给 systemd-run（见 linuxRelaunch.ts）
+      // Windows：NSIS 装完自己会把应用拉起来
       if (process.platform !== 'linux') {
         autoUpdater.quitAndInstall(false, true)
         return
       }
+      // Linux deb：DebUpdater.doInstall 在 isForceRunAfter=true 时自行 app.relaunch()，
+      // 不能关闭 autoRunAppAfterInstall，否则只装不跑、应用静默消失
+      const runningAppImage = process.env.APPIMAGE
+      if (!runningAppImage) {
+        log('[UPDATE] Linux deb 包：安装后交由 electron-updater 重启')
+        ;(autoUpdater as any).autoRunAppAfterInstall = true
+        autoUpdater.quitAndInstall(false, true)
+        return
+      }
+      // Linux AppImage：electron-updater 只负责换文件，重启交给 systemd-run（见 linuxRelaunch.ts）
       ;(autoUpdater as any).autoRunAppAfterInstall = false
-      app.releaseSingleInstanceLock()
       let destination: string | null = null
+      let installed = false
       const onRenamed = (filePath: string): void => { destination = filePath }
+      // BaseUpdater.quitAndInstall 仅在 doInstall 成功时发出 before-quit-for-update
+      const onBeforeQuit = (): void => { installed = true }
       autoUpdater.on('appimage-filename-updated', onRenamed)
+      // before-quit-for-update 由 BaseUpdater 发出，但不在 electron-updater 的公开事件类型中
+      ;(autoUpdater as any).on('before-quit-for-update', onBeforeQuit)
       try {
         autoUpdater.quitAndInstall()
       } finally {
         autoUpdater.off('appimage-filename-updated', onRenamed)
+        ;(autoUpdater as any).off('before-quit-for-update', onBeforeQuit)
       }
-      // destination 为 null 表示文件并未换成新名字（安装失败），此时不能拉起，避免启动第二个旧版本
-      if (destination) relaunch(destination)
+      // 安装失败（未装成）时不能释放单实例锁或拉起，避免启动第二个旧版本
+      if (!installed) return
+      app.releaseSingleInstanceLock()
+      // 同名/无版本号 AppImage 覆盖安装不会 emit appimage-filename-updated，
+      // 此时 destination 为 null 但文件已就位，应回退用运行中的 APPIMAGE 路径重启
+      const target = destination || runningAppImage
+      if (target) relaunch(target)
     } catch (e) {
       send({ type: 'error', message: e instanceof Error ? e.message : String(e) })
     }
