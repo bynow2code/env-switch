@@ -1,7 +1,7 @@
 import type { IpcMain, App, shell as Shell } from 'electron'
 import type { Logger } from '../logger'
 import { createProgress, type UpdateEvent } from './progress'
-import { registerWinLinuxUpdater, registerWinUpdater } from './win-linux'
+import { registerWinLinuxUpdater } from './win-linux'
 import { registerMacUpdater } from './mac'
 
 export interface UpdaterDeps {
@@ -30,9 +30,8 @@ export function registerUpdater(deps: UpdaterDeps): void {
   const common = { ipcMain, app, shell, log, logErr: deps.logErr, send: progress.send, progress }
   if (process.platform === 'darwin') {
     registerMacUpdater(common)
-  } else if (process.platform === 'linux') {
-    registerWinLinuxUpdater({ ...common, isAppImage: !!process.env.APPIMAGE })
   } else {
-    registerWinUpdater(common)
+    // Windows 与 Linux 统一走 electron-updater（对齐 easy-ops）；Linux 安装后经 systemd-run 重启
+    registerWinLinuxUpdater(common)
   }
 }

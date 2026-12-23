@@ -2,14 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   registerWinLinuxUpdater: vi.fn(),
-  registerWinUpdater: vi.fn(),
   registerMacUpdater: vi.fn()
 }))
 vi.mock('electron', () => ({ ipcMain: {}, app: {}, shell: {} }))
-vi.mock('../../src/main/updater/win-linux', () => ({
-  registerWinLinuxUpdater: mocks.registerWinLinuxUpdater,
-  registerWinUpdater: mocks.registerWinUpdater
-}))
+vi.mock('../../src/main/updater/win-linux', () => ({ registerWinLinuxUpdater: mocks.registerWinLinuxUpdater }))
 vi.mock('../../src/main/updater/mac', () => ({ registerMacUpdater: mocks.registerMacUpdater }))
 
 import { registerUpdater } from '../../src/main/updater'
@@ -20,7 +16,6 @@ describe('registerUpdater dispatch', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.unstubAllEnvs()
     handlers = new Map()
     deps = {
       ipcMain: {
@@ -55,24 +50,23 @@ describe('registerUpdater dispatch', () => {
     Object.defineProperty(process, 'platform', { value: orig })
   })
 
-  it('dispatches to win-linux updater on linux with AppImage detection', () => {
+  it('dispatches to win-linux updater on linux', () => {
     const orig = process.platform
     Object.defineProperty(process, 'platform', { value: 'linux' })
     deps.app.isPackaged = true
-    vi.stubEnv('APPIMAGE', '/opt/App.AppImage')
     registerUpdater(deps)
-    expect(mocks.registerWinLinuxUpdater).toHaveBeenCalledWith(expect.objectContaining({ isAppImage: true }))
-    vi.stubEnv('APPIMAGE', '')
+    expect(mocks.registerWinLinuxUpdater).toHaveBeenCalledTimes(1)
+    expect(mocks.registerMacUpdater).not.toHaveBeenCalled()
     Object.defineProperty(process, 'platform', { value: orig })
   })
 
-  it('dispatches to Windows updater on win32 (not win-linux)', () => {
+  it('dispatches to the same win-linux updater on win32', () => {
     const orig = process.platform
     Object.defineProperty(process, 'platform', { value: 'win32' })
     deps.app.isPackaged = true
     registerUpdater(deps)
-    expect(mocks.registerWinUpdater).toHaveBeenCalledTimes(1)
-    expect(mocks.registerWinLinuxUpdater).not.toHaveBeenCalled()
+    expect(mocks.registerWinLinuxUpdater).toHaveBeenCalledTimes(1)
+    expect(mocks.registerMacUpdater).not.toHaveBeenCalled()
     Object.defineProperty(process, 'platform', { value: orig })
   })
 })
