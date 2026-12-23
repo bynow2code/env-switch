@@ -5,8 +5,8 @@ import path from 'node:path'
 
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp/envswitch-test' } }))
 
-const execSync = vi.fn()
-vi.mock('node:child_process', () => ({ execSync: (...args: unknown[]) => execSync(...args) }))
+const execFileSync = vi.fn()
+vi.mock('node:child_process', () => ({ execFileSync: (...args: unknown[]) => execFileSync(...args) }))
 
 let tmpDir: string
 beforeEach(() => { tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'envswitch-env-test-')); vi.clearAllMocks() })
@@ -21,22 +21,36 @@ describe('env services', () => {
     expect(isWslPath('/home/me/repo')).toBe(false)
   })
 
-  it('wslCopyFile builds the correct command and rejects mismatched paths', async () => {
+  it('wslCopyFile uses execFileSync with argument array (no shell injection) and rejects invalid paths', async () => {
     const { wslCopyFile } = await import('../../src/main/services/env')
     wslCopyFile('\\\\wsl.localhost\\Ubuntu\\a', '\\\\wsl.localhost\\Ubuntu\\b')
-    expect(execSync).toHaveBeenCalledWith(
-      'wsl.exe -d Ubuntu cp "/a" "/b"',
+    expect(execFileSync).toHaveBeenCalledWith(
+      'wsl.exe', ['-d', 'Ubuntu', 'cp', '--', '/a', '/b'],
       expect.objectContaining({ stdio: 'pipe', timeout: 5000 })
     )
     expect(() => wslCopyFile('\\\\wsl.localhost\\Ubuntu\\a', '/local/b')).toThrow('无法解析 WSL 路径')
     expect(() => wslCopyFile('\\\\wsl.localhost\\Ubuntu\\a', '\\\\wsl.localhost\\Debian\\b')).toThrow('无法解析 WSL 路径')
+    // 非法发行版名（含 shell 元字符）被拒绝
+    expect(() => wslCopyFile('\\\\wsl.localhost\\Ub;ntu\\a', '\\\\wsl.localhost\\Ub;ntu\\b')).toThrow('无法解析 WSL 路径')
   })
 
-  it('wslListEnvFilesCmd builds the ls command', async () => {
-    const { wslListEnvFilesCmd } = await import('../../src/main/services/env')
-    expect(wslListEnvFilesCmd('Ubuntu', '/home/me')).toBe(
-      'wsl.exe -d Ubuntu sh -c "ls -1a /home/me/.env.* 2>/dev/null || true"'
-    )
+  it('wslListEnvFilesArgs quotes the path safely and rejects invalid distro', async () => {
+    const { wslListEnvFilesArgs } = await import('../../src/main/services/env')
+    expect(wslListEnvFilesArgs('Ubuntu', '/home/me')).toEqual([
+      'wsl.exe', ['-d', 'Ubuntu', 'sh', '-c', "ls -1a '/home/me/.env.*' 2>/dev/null || true"]
+    ])
+    // 路径中单引号被转义，避免 shell 注入
+    const [, args] = wslListEnvFilesArgs('Ubuntu', "/home/it's")
+    expect(args[4]).toContain("'/home/it'\\''s/.env.*'")
+    expect(() => wslListEnvFilesArgs('Ub;ntu', '/a')).toThrow('非法 WSL 发行版名称')
+  })
+
+  it('assertSafeChildName rejects path traversal and accepts plain filenames', async () => {
+    const { assertSafeChildName } = await import('../../src/main/services/env')
+    expect(() => assertSafeChildName('.env.dev')).not.toThrow()
+    for (const bad of ['', '.', '..', '../secret', 'a/b', 'a\\b', '/etc/passwd']) {
+      expect(() => assertSafeChildName(bad)).toThrow('非法文件名')
+    }
   })
 
   it('parseEnvFileNames handles empty output and filters correctly', async () => {
@@ -80,6 +94,15 @@ describe('env services', () => {
     expect(getActiveEnvFile(projectDir, ['.env.a', '.env.b'], () => ({ projects: [] }))).toBe('.env.a')
     fs.writeFileSync(path.join(projectDir, '.env'), 'A=changed')
     expect(getActiveEnvFile(projectDir, ['.env.a', '.env.b'], load)).toBe('')
+  })
+
+  it('getActiveEnvFile does not false-positive when .env is missing but an empty .env.xxx exists', async () => {
+    const { getActiveEnvFile } = await import('../../src/main/services/env')
+    const projectDir = path.join(tmpDir, 'proj-empty')
+    fs.mkdirSync(projectDir)
+    fs.writeFileSync(path.join(projectDir, '.env.dev'), '')
+    // .env 不存在，空 .env.dev 不应被高亮
+    expect(getActiveEnvFile(projectDir, ['.env.dev'], () => ({ projects: [] }))).toBe('')
   })
 
   it('md5 is stable and hashStr is deterministic', async () => {

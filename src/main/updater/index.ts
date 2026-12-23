@@ -1,7 +1,7 @@
 import type { IpcMain, App, shell as Shell } from 'electron'
 import type { Logger } from '../logger'
 import { createProgress, type UpdateEvent } from './progress'
-import { registerWinLinuxUpdater } from './win-linux'
+import { registerWinLinuxUpdater, registerWinUpdater } from './win-linux'
 import { registerMacUpdater } from './mac'
 
 export interface UpdaterDeps {
@@ -33,6 +33,6 @@ export function registerUpdater(deps: UpdaterDeps): void {
   } else if (process.platform === 'linux') {
     registerWinLinuxUpdater({ ...common, isAppImage: !!process.env.APPIMAGE })
   } else {
-    registerWinLinuxUpdater({ ...common, isAppImage: false })
+    registerWinUpdater(common)
   }
 }

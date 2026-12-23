@@ -1,13 +1,22 @@
 import https from 'node:https'
 import fs from 'node:fs'
 
-export function httpsGetJson(url: string): Promise<any> {
+const MAX_REDIRECTS = 5
+
+export function httpsGetJson(url: string, redirects = 0): Promise<any> {
   return new Promise((resolve, reject) => {
     const req = https.get(url, {
       headers: { 'User-Agent': 'EnvSwitch', 'Accept': 'application/vnd.github+json' }
     }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        httpsGetJson(res.headers.location).then(resolve, reject)
+        res.resume()
+        if (redirects >= MAX_REDIRECTS) { reject(new Error('重定向次数过多')); return }
+        httpsGetJson(res.headers.location, redirects + 1).then(resolve, reject)
+        return
+      }
+      if (res.statusCode && (res.statusCode < 200 || res.statusCode >= 300)) {
+        res.resume()
+        reject(new Error(`GitHub 请求失败: HTTP ${res.statusCode}`))
         return
       }
       let body = ''
@@ -24,14 +33,23 @@ export function httpsGetJson(url: string): Promise<any> {
 export function downloadFile(
   url: string,
   destPath: string,
-  onProgress: (percent: number) => void
+  onProgress: (percent: number) => void,
+  redirects = 0
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const file = fs.createWriteStream(destPath)
     const req = https.get(url, { headers: { 'User-Agent': 'EnvSwitch' } }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume()
         file.close(() => {})
-        downloadFile(res.headers.location, destPath, onProgress).then(resolve, reject)
+        if (redirects >= MAX_REDIRECTS) { reject(new Error('重定向次数过多')); return }
+        downloadFile(res.headers.location, destPath, onProgress, redirects + 1).then(resolve, reject)
+        return
+      }
+      if (res.statusCode && (res.statusCode < 200 || res.statusCode >= 300)) {
+        res.resume()
+        file.close(() => {})
+        reject(new Error(`下载失败: HTTP ${res.statusCode}`))
         return
       }
       const total = parseInt(res.headers['content-length'] || '0', 10)

@@ -48,7 +48,12 @@ function makeDeps(isAppImage: boolean) {
     send,
     app,
     deps: {
-      ipcMain: { handle: (ch: string, fn: (...a: any[]) => any) => handlers.set(ch, fn) },
+      ipcMain: {
+        handle: (ch: string, fn: (...a: any[]) => any) => {
+          if (handlers.has(ch)) throw new Error(`Attempted to register a second handler for '${ch}'`)
+          handlers.set(ch, fn)
+        }
+      },
       app,
       shell: { openExternal: mocks.openExternal },
       log: vi.fn(), logErr: vi.fn(),

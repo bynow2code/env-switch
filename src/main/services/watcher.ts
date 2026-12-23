@@ -1,13 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import * as chokidar from 'chokidar'
-import { exec } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { Logger } from '../logger'
 import type { Project } from '../../shared/types'
-import { isWslPath, parseWslPath, wslListEnvFilesCmd, parseEnvFileNames, readRawFile, md5, hashStr } from './env'
+import { isWslPath, parseWslPath, wslListEnvFilesArgs, parseEnvFileNames, readRawFile, md5, hashStr } from './env'
 
-const execAsync = promisify(exec)
+const execFileAsync = promisify(execFile)
+const MISSING_MARKER = '\0__missing__'
 
 interface WatchEntry {
   close: () => void
@@ -50,14 +51,15 @@ export function createWatcherManager(deps: WatcherDeps): WatcherManager {
 
     async function snapshot(): Promise<Record<string, string> | null> {
       try {
-        const { stdout } = await execAsync(wslListEnvFilesCmd(parsed.distro, parsed.linuxPath), {
+        const [cmd, args] = wslListEnvFilesArgs(parsed.distro, parsed.linuxPath)
+        const { stdout } = await execFileAsync(cmd, args, {
           encoding: 'utf-8', timeout: 8000, maxBuffer: 1024 * 1024, windowsHide: true
         })
         const files = parseEnvFileNames(stdout)
         const map: Record<string, string> = {}
         for (const f of ['.env', ...files]) {
-          const content = readRawFile(path.join(projectDir, f))
-          map[f] = content === '' ? '__missing__' : md5(content)
+          const fp = path.join(projectDir, f)
+          map[f] = fs.existsSync(fp) ? md5(readRawFile(fp)) : MISSING_MARKER
         }
         return map
       } catch (e) {
@@ -71,7 +73,8 @@ export function createWatcherManager(deps: WatcherDeps): WatcherManager {
     let inFlight = false
 
     function endCheck(): void {
-      setTimeout(() => emit('env:checked', { projectId }), 500)
+      if (stopped) return
+      setTimeout(() => { if (!stopped) emit('env:checked', { projectId }) }, 500)
     }
 
     async function runCheck(): Promise<void> {
@@ -79,6 +82,7 @@ export function createWatcherManager(deps: WatcherDeps): WatcherManager {
       inFlight = true
       emit('env:checking', { projectId })
       const snap = await snapshot()
+      if (stopped) { inFlight = false; return }
       if (snap === null) { inFlight = false; endCheck(); return }
       try {
         if (prev === null) { prev = snap; return }
@@ -134,6 +138,7 @@ export function createWatcherManager(deps: WatcherDeps): WatcherManager {
 
     const dirWatcher = chokidar.watch(path.join(projectDir, '.env.*'), { persistent: true, ignoreInitial: true })
     dirWatcher.on('add', () => emit('env:changed', { projectId }))
+    dirWatcher.on('change', () => emit('env:changed', { projectId }))
     dirWatcher.on('unlink', () => emit('env:changed', { projectId }))
     dirWatcher.on('error', (err) => logErr('WATCHER', '目录监控错误', projectDir, err.message))
 

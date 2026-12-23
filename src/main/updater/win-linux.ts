@@ -153,13 +153,10 @@ exec "$OLD_IMG" "$@"
     }
   })
 
-  // Windows 分支：electron-updater（NSIS 流程）
-  if (process.platform !== 'linux') {
-    registerWinUpdater(deps)
-  }
 }
 
-function registerWinUpdater(deps: UpdaterCommonDeps): void {
+// Windows 分支：electron-updater（NSIS 流程），由 updater/index.ts 按平台显式分流调用
+export function registerWinUpdater(deps: UpdaterCommonDeps): void {
   const { ipcMain, app, log, send, progress } = deps
   let autoUpdater: any
   try {

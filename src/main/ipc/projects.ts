@@ -1,11 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import type { IpcMain } from 'electron'
 import { IPC_CHANNELS, type Project, type ProjectView } from '../../shared/types'
 import type { ProjectService } from '../services/project'
 import type { DataStore } from '../store/data'
-import { isWslPath, parseEnvFile } from '../services/env'
+import { isWslPath, parseWslPath, parseEnvFile, assertSafeChildName } from '../services/env'
 
 export interface ProjectIpcDeps {
   ipcMain: IpcMain
@@ -17,13 +17,14 @@ export interface ProjectIpcDeps {
 
 function dirExists(dir: string): boolean {
   if (isWslPath(dir)) {
-    const m = /^\\\\wsl(?:\.localhost)?\\([^\\]+)\\(.+)$/i.exec(dir)
-    if (!m) return false
+    const parsed = parseWslPath(dir)
+    if (!parsed) return false
     try {
-      const linuxPath = '/' + m[2].replace(/\\/g, '/')
-      return execSync(`wsl.exe -d ${m[1]} test -d "${linuxPath}" && echo OK || echo NO`, {
-        encoding: 'utf-8', timeout: 5000
-      }).trim() === 'OK'
+      // 用 execFileSync 传参数组，避免 shell 注入；退出码 0 表示目录存在
+      execFileSync('wsl.exe', ['-d', parsed.distro, 'test', '-d', parsed.linuxPath], {
+        stdio: 'pipe', timeout: 5000
+      })
+      return true
     } catch { return false }
   }
   return fs.existsSync(dir)
@@ -87,12 +88,14 @@ export function registerProjectIpc(deps: ProjectIpcDeps): void {
 
   h(IPC_CHANNELS.PROJECT_SWITCH, (_e: unknown, { id, envFileName }: { id: string; envFileName: string }) => {
     if (!envFileName) throw new Error('请提供 env 文件名')
+    assertSafeChildName(envFileName)
     return projects.switchProject(id, envFileName)
   })
 
   h(IPC_CHANNELS.PROJECT_ENV_FILE, (_e: unknown, { id, fileName }: { id: string; fileName: string }) => {
     const p = store.load().projects.find((x: Project) => x.id === id)
     if (!p) throw new Error('项目不存在')
+    assertSafeChildName(fileName)
     const fp = path.join(p.dir, fileName)
     if (!fs.existsSync(fp)) throw new Error('文件不存在')
     return { fileName, vars: parseEnvFile(fp) }

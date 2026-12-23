@@ -12,11 +12,12 @@ vi.mock('node:fs', async (importOriginal) => {
 
 import { httpsGetJson, downloadFile, withTimeout } from '../../src/main/updater/net'
 
-function makeRes(statusCode: number, headers: Record<string, string> = {}): EventEmitter & { statusCode: number; headers: Record<string, string>; pipe: ReturnType<typeof vi.fn> } {
+function makeRes(statusCode: number, headers: Record<string, string> = {}): any {
   const res: any = new EventEmitter()
   res.statusCode = statusCode
   res.headers = headers
   res.pipe = vi.fn()
+  res.resume = vi.fn()
   return res
 }
 
@@ -63,6 +64,20 @@ describe('httpsGetJson', () => {
     req.emit('error', new Error('ENOTFOUND'))
     await expect(p2).rejects.toThrow('ENOTFOUND')
   })
+
+  it('rejects on non-2xx HTTP status and caps redirects', async () => {
+    const res404 = makeRes(404)
+    res404.resume = vi.fn()
+    get.mockImplementation((_url, _opts, cb) => { cb(res404); return new EventEmitter() })
+    await expect(httpsGetJson('https://api.github.com/missing')).rejects.toThrow('HTTP 404')
+
+    let calls = 0
+    const res302 = makeRes(302, { location: 'https://loop' })
+    res302.resume = vi.fn()
+    get.mockImplementation((_url, _opts, cb) => { calls++; cb(res302); return new EventEmitter() })
+    await expect(httpsGetJson('https://loop')).rejects.toThrow('重定向次数过多')
+    expect(calls).toBe(6) // initial + 5 redirects
+  })
 })
 
 describe('downloadFile', () => {
@@ -101,6 +116,18 @@ describe('downloadFile', () => {
     const p2 = downloadFile('https://x', '/tmp/f', vi.fn())
     file.emit('error', new Error('disk'))
     await expect(p2).rejects.toThrow('disk')
+  })
+
+  it('rejects on non-2xx HTTP status instead of saving error page', async () => {
+    const file: any = new EventEmitter()
+    file.close = vi.fn((cb?: () => void) => cb && cb())
+    createWriteStream.mockReturnValue(file)
+    const res404 = makeRes(404)
+    res404.resume = vi.fn()
+    get.mockImplementation((_url, _opts, cb) => { cb(res404); return new EventEmitter() })
+    await expect(downloadFile('https://x/missing', '/tmp/f', vi.fn())).rejects.toThrow('HTTP 404')
+    expect(res404.pipe).not.toHaveBeenCalled()
+    expect(file.close).toHaveBeenCalled()
   })
 })
 

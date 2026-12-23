@@ -51,4 +51,23 @@ describe('createDataStore', () => {
     expect(fs.existsSync(path.dirname(filePath))).toBe(true)
     expect(store.load().projects).toHaveLength(1)
   })
+
+  it('saves atomically via temp file + rename (no leftover temp file)', () => {
+    const filePath = path.join(tmpDir, 'atomic', 'data.json')
+    const store = createDataStore(filePath)
+    store.save({ projects: [{ id: '1', name: 'n', dir: '/d' }] })
+    const files = fs.readdirSync(path.dirname(filePath))
+    expect(files).toEqual(['data.json'])
+    expect(store.load().projects).toHaveLength(1)
+  })
+
+  it('backs up corrupt data file before returning empty', () => {
+    const filePath = path.join(tmpDir, 'corrupt', 'data.json')
+    fs.mkdirSync(path.dirname(filePath), { recursive: true })
+    fs.writeFileSync(filePath, '{bad')
+    const store = createDataStore(filePath)
+    expect(store.load()).toEqual({ projects: [] })
+    const files = fs.readdirSync(path.dirname(filePath))
+    expect(files.some((f) => f.startsWith('data.json.corrupt-'))).toBe(true)
+  })
 })

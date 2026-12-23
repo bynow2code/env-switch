@@ -5,8 +5,8 @@ import path from 'node:path'
 
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp/envswitch-test' } }))
 
-const execSync = vi.fn()
-vi.mock('node:child_process', () => ({ execSync: (...args: unknown[]) => execSync(...args) }))
+const execFileSync = vi.fn()
+vi.mock('node:child_process', () => ({ execFileSync: (...args: unknown[]) => execFileSync(...args) }))
 
 let tmpDir: string
 beforeEach(() => { tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'envswitch-project-test-')); vi.clearAllMocks() })
@@ -54,16 +54,16 @@ describe('project service', () => {
   })
 
   it('getProjectInfo handles WSL paths via wsl.exe listing', async () => {
-    execSync.mockReturnValue('/p/.env.dev\n/p/.env.example\n')
+    execFileSync.mockReturnValue('/p/.env.dev\n/p/.env.example\n')
     const { createProjectService } = await import('../../src/main/services/project')
     const svc = createProjectService(makeDeps([]) as any)
     const info = svc.getProjectInfo('\\\\wsl.localhost\\Ubuntu\\home\\me\\repo')
-    expect(execSync).toHaveBeenCalled()
+    expect(execFileSync).toHaveBeenCalled()
     expect(info.envFiles).toEqual(['.env.dev'])
   })
 
   it('getProjectInfo tolerates wsl.exe failure', async () => {
-    execSync.mockImplementation(() => { throw new Error('wsl not found') })
+    execFileSync.mockImplementation(() => { throw new Error('wsl not found') })
     const { createProjectService } = await import('../../src/main/services/project')
     const deps = makeDeps([])
     const svc = createProjectService(deps as any)
@@ -88,6 +88,19 @@ describe('project service', () => {
     expect(result.success).toBe(true)
   })
 
+  it('switchProject copies bytes verbatim (non-UTF-8 preserved) and rejects path traversal', async () => {
+    const dir = path.join(tmpDir, 'repo')
+    fs.mkdirSync(dir)
+    // GBK-like invalid UTF-8 bytes must survive the copy byte-for-byte
+    const raw = Buffer.from([0x41, 0x3d, 0xff, 0xfe, 0x80, 0x0a])
+    fs.writeFileSync(path.join(dir, '.env.gbk'), raw)
+    const { createProjectService } = await import('../../src/main/services/project')
+    const svc = createProjectService(makeDeps([{ id: '1', name: 'demo', dir }]) as any)
+    svc.switchProject('1', '.env.gbk')
+    expect(fs.readFileSync(path.join(dir, '.env'))).toEqual(raw)
+    expect(() => svc.switchProject('1', '../outside')).toThrow('非法文件名')
+  })
+
   it('switchProject rejects unknown project and missing source file', async () => {
     const { createProjectService } = await import('../../src/main/services/project')
     const svc = createProjectService(makeDeps([]) as any)
@@ -105,7 +118,7 @@ describe('project service', () => {
     fs.writeFileSync(path.join(dir, '.env.a'), 'A=1')
     const { createProjectService } = await import('../../src/main/services/project')
     const svc = createProjectService(makeDeps([{ id: '1', name: 'd', dir }]) as any)
-    const spy = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => { throw new Error('disk full') })
+    const spy = vi.spyOn(fs, 'copyFileSync').mockImplementation(() => { throw new Error('disk full') })
     expect(() => svc.switchProject('1', '.env.a')).toThrow('切换失败: disk full')
     spy.mockRestore()
   })
@@ -115,10 +128,10 @@ describe('project service', () => {
     const deps = makeDeps([{ id: '1', name: 'd', dir: '\\\\wsl.localhost\\Ubuntu\\repo' }])
     const svc = createProjectService(deps as any)
     const existsSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true)
-    execSync.mockReturnValue('')
+    execFileSync.mockReturnValue('')
     const result = svc.switchProject('1', '.env.a')
     expect(result.success).toBe(true)
-    expect(execSync).toHaveBeenCalled()
+    expect(execFileSync).toHaveBeenCalled()
     existsSpy.mockRestore()
   })
 

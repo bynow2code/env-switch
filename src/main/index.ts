@@ -46,6 +46,13 @@ const emit = (event: string, payload: unknown) => {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(event, payload)
 }
 
+// 开发模式优先加载 electron-vite 注入的 Vite dev server（支持 HMR），否则加载构建产物
+function loadRenderer(win: BrowserWindow): void {
+  const devUrl = process.env.ELECTRON_RENDERER_URL
+  if (!app.isPackaged && devUrl) win.loadURL(devUrl)
+  else win.loadFile(path.join(__dirname, '../renderer/index.html'))
+}
+
 const projects = createProjectService({
   load: store.load,
   save: store.save,
@@ -93,7 +100,7 @@ if (!gotLock) {
     })
 
     mainWindow = createMainWindow(logger)
-    mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
+    loadRenderer(mainWindow)
     mainWindow.on('closed', () => { mainWindow = null })
 
     for (const p of store.load().projects) {
@@ -106,7 +113,7 @@ if (!gotLock) {
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
         mainWindow = createMainWindow(logger)
-        mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
+        loadRenderer(mainWindow)
         mainWindow.on('closed', () => { mainWindow = null })
       }
     })

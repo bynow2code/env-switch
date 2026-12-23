@@ -1,15 +1,17 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import type { Project, ProjectView, AppData } from '../../shared/types'
 import type { Logger } from '../logger'
 import {
+  parseWslPath,
   isWslPath,
   wslCopyFile,
   parseEnvFile,
   getActiveEnvFile,
   parseEnvFileNames,
-  wslListEnvFilesCmd
+  wslListEnvFilesArgs,
+  assertSafeChildName
 } from './env'
 
 export interface ProjectServiceDeps {
@@ -43,11 +45,10 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     let envFiles: string[] = []
     try {
       if (isWslPath(projectDir)) {
-        const parsed = /(^\\\\wsl(?:\.localhost)?\\([^\\]+)\\(.+)$)/i.exec(projectDir)
+        const parsed = parseWslPath(projectDir)
         if (parsed) {
-          const output = execSync(wslListEnvFilesCmd(parsed[2], '/' + parsed[3].replace(/\\/g, '/')), {
-            encoding: 'utf-8', timeout: 5000
-          }).trim()
+          const [cmd, args] = wslListEnvFilesArgs(parsed.distro, parsed.linuxPath)
+          const output = execFileSync(cmd, args, { encoding: 'utf-8', timeout: 5000 }).trim()
           envFiles = parseEnvFileNames(output)
         }
       } else if (fs.existsSync(projectDir)) {
@@ -91,6 +92,7 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     const data = load()
     const project = data.projects.find((p) => p.id === id)
     if (!project) throw new Error('项目不存在')
+    assertSafeChildName(envFileName)
     const sourcePath = path.join(project.dir, envFileName)
     const targetPath = path.join(project.dir, '.env')
     if (!fs.existsSync(sourcePath)) throw new Error(`${envFileName} 文件不存在`)
@@ -98,9 +100,9 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
       if (isWslPath(project.dir)) {
         wslCopyFile(sourcePath, targetPath)
       } else {
-        const content = fs.readFileSync(sourcePath, 'utf-8')
+        // 逐字节拷贝，避免 utf-8 解码改写非 UTF-8 字节（如 GBK 中文）
         if (fs.existsSync(targetPath)) { try { fs.chmodSync(targetPath, 0o666) } catch { /* ignore */ } }
-        fs.writeFileSync(targetPath, content, 'utf-8')
+        fs.copyFileSync(sourcePath, targetPath)
         try { fs.chmodSync(targetPath, 0o666) } catch { /* ignore */ }
       }
       project.activeEnvFile = envFileName

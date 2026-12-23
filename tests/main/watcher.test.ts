@@ -14,7 +14,7 @@ const { close, on, watch, execAsync } = mocks
 
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp/envswitch-test' } }))
 vi.mock('chokidar', () => ({ watch: (p: string, o: unknown) => mocks.watch(p, o) }))
-vi.mock('node:child_process', () => ({ exec: (...args: unknown[]) => mocks.execAsync(...args), execSync: vi.fn() }))
+vi.mock('node:child_process', () => ({ execFile: (...args: unknown[]) => mocks.execAsync(...args), execFileSync: vi.fn() }))
 vi.mock('node:util', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:util')>()
   return { ...actual, promisify: () => mocks.execAsync }
@@ -79,10 +79,10 @@ describe('watcher manager', () => {
     const dir = path.join(tmpDir, 'repo')
     fs.mkdirSync(dir)
     mgr.setup('p1', dir)
-    // first watcher is .env, second is .env.* dir
+    // .env watcher 与 .env.* 目录 watcher 都监听 change
     const envOnCalls = on.mock.calls.filter((c) => c[0] === 'change')
-    expect(envOnCalls.length).toBe(1)
-    envOnCalls[0][1]()
+    expect(envOnCalls.length).toBe(2)
+    envOnCalls.forEach((c) => c[1]())
     expect(emit).toHaveBeenCalledWith('env:changed', { projectId: 'p1' })
   })
 
@@ -101,27 +101,32 @@ describe('watcher manager', () => {
     expect(mgr.size).toBe(0)
   })
 
-  it('WSL poller emits checking/checked and detects changes', async () => {
+  it('WSL poller truly detects content changes and emits env:changed', async () => {
     vi.useFakeTimers()
     const emit = vi.fn()
-    const dir = path.join(tmpDir, 'wsl')
-    fs.mkdirSync(dir)
-    fs.writeFileSync(path.join(dir, '.env'), 'A=1')
     const errSpy = vi.fn()
     const mgr = makeMgr({ emit, logErr: errSpy, getPollInterval: () => 500 })
-    // first snapshot baseline, then a changed one
-    execAsync
-      .mockResolvedValueOnce({ stdout: '/p/.env.dev\n' })
-      .mockResolvedValueOnce({ stdout: '/p/.env.dev\n' })
-      .mockResolvedValue({ stdout: '/p/.env.dev\n' })
+    // 控制 wsl.exe 列举结果，以及 UNC 路径上的文件读取
+    execAsync.mockResolvedValue({ stdout: '/p/.env\n' })
+    let currentEnv = 'A=1'
+    const existsSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true)
+    const readSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((fp: any) =>
+      String(fp).endsWith('.env') ? currentEnv : ''
+    )
 
     mgr.setup('wsl1', '\\\\wsl.localhost\\Ubuntu\\repo')
-    await vi.advanceTimersByTimeAsync(10000)
-    // baseline captured; flip file content
-    fs.writeFileSync(path.join(dir, '.env'), 'A=2')
-    // note: poller reads from the WSL path, so content here is irrelevant; just ensure no throw
+    // jitter <= 1000ms；先跑一轮建立基线
+    await vi.advanceTimersByTimeAsync(1500)
     expect(emit.mock.calls.some((c) => c[0] === 'env:checking')).toBe(true)
+    expect(emit.mock.calls.some((c) => c[0] === 'env:changed')).toBe(false)
+    // 变更 .env 内容，再跑一轮，应真正推 env:changed
+    currentEnv = 'A=2'
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(emit.mock.calls.some((c) => c[0] === 'env:changed')).toBe(true)
     expect(emit.mock.calls.some((c) => c[0] === 'env:checked')).toBe(true)
+
+    existsSpy.mockRestore()
+    readSpy.mockRestore()
     mgr.closeAll()
   })
 
