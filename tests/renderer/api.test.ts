@@ -17,8 +17,7 @@ beforeEach(() => {
       create: vi.fn((dir: string) => mocks.invoke('project:create', dir)),
       remove: vi.fn((id: string) => mocks.invoke('project:delete', id)),
       reorder: vi.fn((ids: string[]) => mocks.invoke('project:reorder', ids)),
-      switch: vi.fn((id: string, f: string) => mocks.invoke('project:switch', id, f)),
-      envFile: vi.fn((id: string, f: string) => mocks.invoke('project:envFile', id, f))
+      switch: vi.fn((id: string, f: string) => mocks.invoke('project:switch', id, f))
     },
     settings: { get: vi.fn(() => mocks.invoke('settings:get')), set: vi.fn((v: number) => mocks.invoke('settings:set', v)) },
     app: {
@@ -64,7 +63,6 @@ describe('renderer api wrapper', () => {
     await api.projectsApi.remove('1')
     await api.projectsApi.reorder(['1'])
     await api.projectsApi.switch('1', '.env.a')
-    await api.projectsApi.envFile('1', '.env.a')
     await api.settingsApi.get()
     await api.settingsApi.set(5000)
     await api.appApi.getInfo()
@@ -73,7 +71,7 @@ describe('renderer api wrapper', () => {
     await api.updateApi.check()
     await api.updateApi.download()
     await api.updateApi.start()
-    expect(mocks.invoke).toHaveBeenCalledTimes(15)
+    expect(mocks.invoke).toHaveBeenCalledTimes(14)
   })
 
   it('delegates event subscriptions and forwards callbacks', async () => {

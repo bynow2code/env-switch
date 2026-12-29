@@ -43,7 +43,7 @@ function installApi(projects: any[] = []) {
     projects: {
       list: mocks.projectsList, get: mocks.projectsGet, create: mocks.projectsCreate,
       remove: mocks.projectsRemove, reorder: mocks.projectsReorder,
-      switch: mocks.projectsSwitch, envFile: vi.fn()
+      switch: mocks.projectsSwitch
     },
     settings: { get: mocks.settingsGet, set: mocks.settingsSet },
     app: { getInfo: mocks.appGetInfo, selectFolder: mocks.appSelectFolder, openExternal: mocks.appOpenExternal },
@@ -68,14 +68,14 @@ describe('App component', () => {
     const C = await freshApp()
     mocks.projectsList.mockReturnValue(new Promise(() => {}))
     const { unmount } = render(h(C))
-    expect(screen.getByText('加载中...')).toBeTruthy()
+    expect(screen.getByText('Loading...')).toBeTruthy()
     unmount()
   })
 
   it('renders empty state when no projects', async () => {
     const C = await freshApp([])
     render(h(C))
-    await waitFor(() => expect(screen.getByText(/暂无项目/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/No projects yet/)).toBeTruthy())
   })
 
   it('renders project cards with env files and active highlight', async () => {
@@ -83,49 +83,49 @@ describe('App component', () => {
     render(h(C))
     await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
     expect(screen.getByText('.env.dev')).toBeTruthy()
-    expect(screen.getByText('使用中')).toBeTruthy()
+    expect(screen.getByText('Active')).toBeTruthy()
   })
 
   it('switches environment from a card', async () => {
     const C = await freshApp([makeProject('1', 'demo')])
     render(h(C))
     await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
-    fireEvent.click(screen.getAllByTitle('切换到该环境')[0])
+    fireEvent.click(screen.getAllByTitle('Switch to this environment')[0])
     await waitFor(() => expect(mocks.projectsSwitch).toHaveBeenCalledWith('1', '.env.prod'))
   })
 
   it('opens add dialog, browses folder and creates a project', async () => {
     const C = await freshApp()
     render(h(C))
-    await waitFor(() => expect(screen.queryByText('加载中...')).toBeNull())
-    fireEvent.click(screen.getByTitle('添加项目'))
-    expect(screen.getByText('添加项目')).toBeTruthy()
-    fireEvent.click(screen.getByText('浏览…'))
-    await waitFor(() => expect((screen.getByPlaceholderText('例如: D:\\projects\\my-app') as HTMLInputElement).value).toBe('/picked'))
-    fireEvent.click(screen.getByText('确定添加'))
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
+    fireEvent.click(screen.getByTitle('Add project'))
+    expect(screen.getByText('Add Project')).toBeTruthy()
+    fireEvent.click(screen.getByText('Browse…'))
+    await waitFor(() => expect((screen.getByPlaceholderText('e.g. D:\\projects\\my-app') as HTMLInputElement).value).toBe('/picked'))
+    fireEvent.click(screen.getByText('Add'))
     await waitFor(() => expect(mocks.projectsCreate).toHaveBeenCalledWith('/picked'))
   })
 
   it('shows add error on empty input and on API failure', async () => {
     const C = await freshApp()
     render(h(C))
-    await waitFor(() => expect(screen.queryByText('加载中...')).toBeNull())
-    fireEvent.click(screen.getByTitle('添加项目'))
-    fireEvent.click(screen.getByText('确定添加'))
-    expect(screen.getByText('请输入项目目录路径')).toBeTruthy()
-    const input = screen.getByPlaceholderText('例如: D:\\projects\\my-app')
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
+    fireEvent.click(screen.getByTitle('Add project'))
+    fireEvent.click(screen.getByText('Add'))
+    expect(screen.getByText('Please enter a project directory path')).toBeTruthy()
+    const input = screen.getByPlaceholderText('e.g. D:\\projects\\my-app')
     fireEvent.change(input, { target: { value: '/bad' } })
-    mocks.projectsCreate.mockRejectedValue(new Error("Error invoking remote method 'project:create': 目录不存在"))
-    fireEvent.click(screen.getByText('确定添加'))
-    await waitFor(() => expect(screen.getByText('目录不存在')).toBeTruthy())
+    mocks.projectsCreate.mockRejectedValue(new Error("Error invoking remote method 'project:create': Directory does not exist"))
+    fireEvent.click(screen.getByText('Add'))
+    await waitFor(() => expect(screen.getByText('Directory does not exist')).toBeTruthy())
   })
 
   it('deletes a project after confirmation', async () => {
     const C = await freshApp([makeProject('1', 'demo')])
     render(h(C))
     await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
-    fireEvent.click(screen.getByTitle('删除项目'))
-    await waitFor(() => expect(screen.getByText(/确定要删除项目/)).toBeTruthy())
+    fireEvent.click(screen.getByTitle('Remove project'))
+    await waitFor(() => expect(screen.getByText(/from the list/)).toBeTruthy())
     const confirmBtn = document.querySelector('.dialog .btn-danger') as HTMLButtonElement
     fireEvent.click(confirmBtn)
     await waitFor(() => expect(mocks.projectsRemove).toHaveBeenCalledWith('1'))
@@ -136,17 +136,17 @@ describe('App component', () => {
     render(h(C))
     await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
     mocks.projectsList.mockClear()
-    fireEvent.click(screen.getByTitle('刷新数据'))
+    fireEvent.click(screen.getByTitle('Refresh projects'))
     await waitFor(() => expect(mocks.projectsList).toHaveBeenCalled())
     mocks.projectsGet.mockClear()
-    fireEvent.click(screen.getByTitle('刷新此项目'))
+    fireEvent.click(screen.getByTitle('Refresh project'))
     await waitFor(() => expect(mocks.projectsGet).toHaveBeenCalledWith('1'))
   })
 
   it('opens Settings, validates and saves interval', async () => {
     const C = await freshApp()
     render(h(C))
-    await waitFor(() => expect(screen.queryByText('加载中...')).toBeNull())
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
     fireEvent.click(screen.getByTitle('Settings'))
     await waitFor(() => expect(screen.getByRole('spinbutton')).toBeTruthy())
     const input = screen.getByRole('spinbutton') as HTMLInputElement
@@ -164,7 +164,7 @@ describe('App component', () => {
     const C = await freshApp()
     mocks.settingsSet.mockRejectedValue(new Error("Error invoking remote method 'settings:set': bad interval"))
     render(h(C))
-    await waitFor(() => expect(screen.queryByText('加载中...')).toBeNull())
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
     fireEvent.click(screen.getByTitle('Settings'))
     const input = await screen.findByRole('spinbutton')
     fireEvent.change(input, { target: { value: '5000' } })
@@ -175,7 +175,7 @@ describe('App component', () => {
   it('shows App Info and opens external link + copy', async () => {
     const C = await freshApp()
     render(h(C))
-    await waitFor(() => expect(screen.queryByText('加载中...')).toBeNull())
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
     fireEvent.click(screen.getByTitle('App info'))
     await waitFor(() => expect(screen.getByText('App Info')).toBeTruthy())
     expect(screen.getByText('v1.2.3')).toBeTruthy()
@@ -190,47 +190,46 @@ describe('App component', () => {
     let eventCb: (e: any) => void = () => {}
     mocks.onEvent.mockImplementation((cb) => { eventCb = cb; return () => {} })
     render(h(C))
-    await waitFor(() => expect(screen.queryByText('加载中...')).toBeNull())
-    fireEvent.click(screen.getByTitle('检查更新'))
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
+    fireEvent.click(screen.getByTitle('Check for updates'))
     await waitFor(() => expect(mocks.updateCheck).toHaveBeenCalled())
     act(() => { eventCb({ type: 'available', version: '2.0.0', releaseNotes: '<p>new</p>' }) })
-    expect(screen.getByText(/发现新版本/)).toBeTruthy()
-    fireEvent.click(screen.getByText('下载并更新'))
+    expect(screen.getByText(/New version/)).toBeTruthy()
+    fireEvent.click(screen.getByText('Download & Update'))
     expect(mocks.updateDownload).toHaveBeenCalled()
     act(() => { eventCb({ type: 'downloading', progress: 40 }) })
-    expect(screen.getByText(/正在下载更新: 40%/)).toBeTruthy()
+    expect(screen.getByText(/Downloading update: 40%/)).toBeTruthy()
     act(() => { eventCb({ type: 'downloaded', version: '2.0.0' }) })
-    fireEvent.click(screen.getByText('重启并更新'))
+    fireEvent.click(screen.getByText('Restart & Update'))
     expect(mocks.updateStart).toHaveBeenCalled()
     act(() => { eventCb({ type: 'error', message: 'oops' }) })
     expect(screen.getByText('oops')).toBeTruthy()
     act(() => { eventCb({ type: 'not-available' }) })
     act(() => { eventCb({ type: 'checking' }) })
-    fireEvent.click(screen.getByText('关闭'))
+    fireEvent.click(screen.getByText('Close'))
   })
 
-  it('shows manual-install and appimage update hints', async () => {
+  it('shows standard download prompt for available updates (no dead manual/appimage branches)', async () => {
     const C = await freshApp()
     let eventCb: (e: any) => void = () => {}
     mocks.onEvent.mockImplementation((cb) => { eventCb = cb; return () => {} })
     render(h(C))
-    await waitFor(() => expect(screen.queryByText('加载中...')).toBeNull())
-    fireEvent.click(screen.getByTitle('检查更新'))
-    act(() => { eventCb({ type: 'available', version: '2.0.0', manualInstall: true }) })
-    expect(screen.getByText(/暂不支持应用内自动更新/)).toBeTruthy()
-    fireEvent.click(screen.getByText('打开下载页'))
-    expect(mocks.updateDownload).toHaveBeenCalled()
-    act(() => { eventCb({ type: 'available', version: '2.0.0', updateKind: 'appimage' }) })
-    expect(screen.getByText(/检测到 AppImage/)).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
+    fireEvent.click(screen.getByTitle('Check for updates'))
+    act(() => { eventCb({ type: 'available', version: '2.0.0' }) })
+    expect(screen.getByText('Download and install this update?')).toBeTruthy()
+    expect(screen.getByText('Download & Update')).toBeTruthy()
+    fireEvent.click(screen.getByText('Later'))
+    expect(screen.queryByText('Download and install this update?')).toBeNull()
   })
 
   it('handles check error from rejected IPC', async () => {
     const C = await freshApp()
     mocks.updateCheck.mockRejectedValue(new Error('dev'))
     render(h(C))
-    await waitFor(() => expect(screen.queryByText('加载中...')).toBeNull())
-    fireEvent.click(screen.getByTitle('检查更新'))
-    await waitFor(() => expect(screen.getByText(/Running in dev mode/)).toBeTruthy())
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
+    fireEvent.click(screen.getByTitle('Check for updates'))
+    await waitFor(() => expect(screen.getByText('dev')).toBeTruthy())
   })
 
   it('handles env-changed / checking / checked events', async () => {
@@ -260,7 +259,7 @@ describe('App component', () => {
     mocks.onChecking.mockReturnValue(offs[2])
     mocks.onChecked.mockReturnValue(offs[3])
     const { unmount } = render(h(C))
-    await waitFor(() => expect(screen.queryByText('加载中...')).toBeNull())
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
     unmount()
     expect(offs.every(o => o.mock.calls.length > 0)).toBe(true)
   })

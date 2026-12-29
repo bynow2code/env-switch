@@ -21,10 +21,6 @@ export function resolveSystemdRunPath(input: {
   return null
 }
 
-export function canUseSystemdRun(input: { exists: (filePath: string) => boolean; env: Record<string, string | undefined> }): boolean {
-  return resolveSystemdRunPath(input) !== null
-}
-
 export function planRelaunch(input: {
   target: string
   unitName: string

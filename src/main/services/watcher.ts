@@ -133,7 +133,11 @@ export function createWatcherManager(deps: WatcherDeps): WatcherManager {
     } catch { return }
 
     const watcher = chokidar.watch(envPath, { persistent: true, ignoreInitial: true })
-    watcher.on('change', () => emit('env:changed', { projectId }))
+    // 编辑器原子保存（临时文件 rename 覆盖）会触发 add/unlink 而非 change
+    const onEnvEvent = (): void => emit('env:changed', { projectId })
+    watcher.on('add', onEnvEvent)
+    watcher.on('change', onEnvEvent)
+    watcher.on('unlink', onEnvEvent)
     watcher.on('error', (err) => logErr('WATCHER', '监控错误', projectDir, err.message))
 
     const dirWatcher = chokidar.watch(path.join(projectDir, '.env.*'), { persistent: true, ignoreInitial: true })

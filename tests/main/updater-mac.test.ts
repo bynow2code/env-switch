@@ -276,7 +276,7 @@ describe('mac updater (aligned with easy-ops, sha512 verification)', () => {
     await handlers.get(IPC_CHANNELS.UPDATE_CHECK)!()
     handlers.get(IPC_CHANNELS.UPDATE_START)!()
     await new Promise((r) => setTimeout(r, 20))
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('没有与当前版本匹配') }))
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('does not match current release') }))
     expect(mocks.spawn).not.toHaveBeenCalled()
   })
 
@@ -298,7 +298,7 @@ describe('mac updater (aligned with easy-ops, sha512 verification)', () => {
     await handlers.get(IPC_CHANNELS.UPDATE_DOWNLOAD)!()
     handlers.get(IPC_CHANNELS.UPDATE_START)!()
     await new Promise((r) => setTimeout(r, 20))
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('不支持自动更新') }))
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('not supported at current location') }))
     expect(mocks.spawn).not.toHaveBeenCalled()
   })
 })

@@ -1,3 +1,5 @@
+import type { UpdateEvent } from '../../shared/types'
+
 const api = window.api
 
 export const projectsApi = {
@@ -6,8 +8,7 @@ export const projectsApi = {
   create: (dir: string) => api.projects.create(dir),
   remove: (id: string) => api.projects.remove(id),
   reorder: (ids: string[]) => api.projects.reorder(ids),
-  switch: (id: string, envFileName: string) => api.projects.switch(id, envFileName),
-  envFile: (id: string, fileName: string) => api.projects.envFile(id, fileName)
+  switch: (id: string, envFileName: string) => api.projects.switch(id, envFileName)
 }
 
 export const settingsApi = {
@@ -25,7 +26,7 @@ export const updateApi = {
   check: () => api.update.check(),
   download: () => api.update.download(),
   start: () => api.update.start(),
-  onEvent: (cb: (e: unknown) => void) => api.update.onEvent(cb)
+  onEvent: (cb: (e: UpdateEvent) => void) => api.update.onEvent(cb)
 }
 
 export const envEvents = {

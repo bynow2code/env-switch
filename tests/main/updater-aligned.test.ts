@@ -82,10 +82,15 @@ describe('win-linux updater (aligned with easy-ops)', () => {
     mocks.autoUpdater.checkForUpdates.mockResolvedValue(undefined)
     mocks.autoUpdater.downloadUpdate.mockResolvedValue(undefined)
     mocks.autoUpdater.quitAndInstall.mockReset()
+    mocks.autoUpdater.quitAndInstallCalled = false
     mocks.execFileSync.mockReset()
     mocks.autoUpdater.on.mockClear()
+    delete process.env.APPIMAGE
   })
-  afterEach(() => { Object.defineProperty(process, 'platform', { value: origPlatform }) })
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', { value: origPlatform })
+    delete process.env.APPIMAGE
+  })
 
   it('maps electron-updater events to env-switch UpdateEvent protocol', () => {
     const { deps, send } = makeDeps('win32')
@@ -120,18 +125,25 @@ describe('win-linux updater (aligned with easy-ops)', () => {
     expect(mocks.autoUpdater.quitAndInstall).toHaveBeenCalledWith(false, true)
   })
 
-  it('Linux AppImage install swaps file then relaunches via absolute systemd-run with destination', () => {
+  it('Linux AppImage relaunches via systemd-run on async before-quit-for-update (real BaseUpdater timing)', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux' })
     process.env.APPIMAGE = '/opt/EnvSwitch.AppImage'
     const { deps, handlers, app } = makeDeps('linux')
     registerWinLinuxUpdater(deps)
     mocks.autoUpdater.quitAndInstall.mockImplementation(() => {
+      mocks.autoUpdater.quitAndInstallCalled = true
       mocks.autoUpdater.emit('appimage-filename-updated', '/opt/EnvSwitch-2.0.0.AppImage')
-      mocks.autoUpdater.emit('before-quit-for-update')
+      // Real electron-updater BaseUpdater emits before-quit-for-update inside setImmediate, after returning
+      setImmediate(() => mocks.autoUpdater.emit('before-quit-for-update'))
     })
     handlers.get(IPC_CHANNELS.UPDATE_START)!()
+    // Before setImmediate fires, the old buggy code returned early and unhooked listeners here.
+    expect(app.releaseSingleInstanceLock).not.toHaveBeenCalled()
+    expect(mocks.execFileSync).not.toHaveBeenCalled()
+
+    await new Promise((r) => setTimeout(r, 10))
     expect(mocks.autoUpdater.autoRunAppAfterInstall).toBe(false)
-    expect(app.releaseSingleInstanceLock).toHaveBeenCalled()
+    expect(app.releaseSingleInstanceLock).toHaveBeenCalledTimes(1)
     expect(mocks.autoUpdater.quitAndInstall).toHaveBeenCalled()
     expect(mocks.planRelaunch).toHaveBeenCalledWith(expect.objectContaining({
       target: '/opt/EnvSwitch-2.0.0.AppImage', hasSystemdRun: true
@@ -141,37 +153,53 @@ describe('win-linux updater (aligned with easy-ops)', () => {
       expect.arrayContaining(['--user', '--collect', '--no-block', '/opt/EnvSwitch-2.0.0.AppImage']),
       expect.anything()
     )
-    delete process.env.APPIMAGE
   })
 
-  it('Linux AppImage same-name overwrite (no rename event) still relaunches using APPIMAGE', () => {
+  it('Linux AppImage same-name overwrite (no rename event) still relaunches using APPIMAGE', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux' })
     process.env.APPIMAGE = '/opt/EnvSwitch.AppImage'
-    const { deps, handlers } = makeDeps('linux')
+    const { deps, handlers, app } = makeDeps('linux')
     registerWinLinuxUpdater(deps)
     mocks.autoUpdater.quitAndInstall.mockImplementation(() => {
-      mocks.autoUpdater.emit('before-quit-for-update')
+      mocks.autoUpdater.quitAndInstallCalled = true
+      setImmediate(() => mocks.autoUpdater.emit('before-quit-for-update'))
     })
     handlers.get(IPC_CHANNELS.UPDATE_START)!()
+    await new Promise((r) => setTimeout(r, 10))
+    expect(app.releaseSingleInstanceLock).toHaveBeenCalledTimes(1)
     expect(mocks.execFileSync).toHaveBeenCalledWith(
       '/usr/bin/systemd-run',
       expect.arrayContaining(['--user', '--collect', '--no-block', '/opt/EnvSwitch.AppImage']),
       expect.anything()
     )
-    delete process.env.APPIMAGE
   })
 
-  it('Linux install does NOT relaunch or release lock when install failed', () => {
+  it('Linux install cleans up listeners on failure so later quit never relaunches or releases lock', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux' })
     process.env.APPIMAGE = '/opt/EnvSwitch.AppImage'
     const { deps, handlers, app } = makeDeps('linux')
     registerWinLinuxUpdater(deps)
+    // quitAndInstall returns with quitAndInstallCalled === false (doInstall failed)
     handlers.get(IPC_CHANNELS.UPDATE_START)!()
+    await new Promise((r) => setTimeout(r, 5))
+    mocks.autoUpdater.emit('before-quit-for-update')
     expect(mocks.autoUpdater.quitAndInstall).toHaveBeenCalled()
     expect(app.releaseSingleInstanceLock).not.toHaveBeenCalled()
     expect(mocks.execFileSync).not.toHaveBeenCalled()
     expect(mocks.spawn).not.toHaveBeenCalled()
-    delete process.env.APPIMAGE
+  })
+
+  it('Linux AppImage cleans up listeners and emits error if quitAndInstall throws', async () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' })
+    process.env.APPIMAGE = '/opt/EnvSwitch.AppImage'
+    const { deps, handlers, app, send } = makeDeps('linux')
+    registerWinLinuxUpdater(deps)
+    mocks.autoUpdater.quitAndInstall.mockImplementation(() => { throw new Error('install blew up') })
+    handlers.get(IPC_CHANNELS.UPDATE_START)!()
+    mocks.autoUpdater.emit('before-quit-for-update')
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: 'install blew up' }))
+    expect(app.releaseSingleInstanceLock).not.toHaveBeenCalled()
+    expect(mocks.execFileSync).not.toHaveBeenCalled()
   })
 
   it('Linux deb package keeps autoRunAppAfterInstall so electron-updater relaunches', () => {
@@ -186,17 +214,19 @@ describe('win-linux updater (aligned with easy-ops)', () => {
     expect(mocks.execFileSync).not.toHaveBeenCalled()
   })
 
-  it('Linux relaunch falls back to detached spawn when systemd-run fails', () => {
+  it('Linux relaunch falls back to detached spawn when systemd-run fails', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux' })
     process.env.APPIMAGE = '/opt/EnvSwitch.AppImage'
     const { deps, handlers } = makeDeps('linux')
     registerWinLinuxUpdater(deps)
     mocks.execFileSync.mockImplementation(() => { throw new Error('no dbus') })
     mocks.autoUpdater.quitAndInstall.mockImplementation(() => {
+      mocks.autoUpdater.quitAndInstallCalled = true
       mocks.autoUpdater.emit('appimage-filename-updated', '/opt/EnvSwitch-2.0.0.AppImage')
-      mocks.autoUpdater.emit('before-quit-for-update')
+      setImmediate(() => mocks.autoUpdater.emit('before-quit-for-update'))
     })
     handlers.get(IPC_CHANNELS.UPDATE_START)!()
+    await new Promise((r) => setTimeout(r, 10))
     expect(mocks.spawn).toHaveBeenCalledWith('/opt/EnvSwitch-2.0.0.AppImage', [], expect.objectContaining({ detached: true }))
     delete process.env.APPIMAGE
   })

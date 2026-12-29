@@ -1,21 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { canUseSystemdRun, resolveSystemdRunPath, planRelaunch } from '../../src/main/updater/linuxRelaunch'
+import { resolveSystemdRunPath, planRelaunch } from '../../src/main/updater/linuxRelaunch'
 
-describe('canUseSystemdRun', () => {
-  it('requires DBUS_SESSION_BUS_ADDRESS and systemd-run binary', () => {
-    expect(canUseSystemdRun({ exists: () => true, env: {} })).toBe(false)
-    expect(canUseSystemdRun({
-      exists: (p) => p === '/usr/bin/systemd-run',
-      env: { DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus' }
-    })).toBe(true)
-    expect(canUseSystemdRun({
-      exists: (p) => p === '/bin/systemd-run',
-      env: { DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus' }
-    })).toBe(true)
-    expect(canUseSystemdRun({ exists: () => false, env: { DBUS_SESSION_BUS_ADDRESS: 'x' } })).toBe(false)
-  })
-
-  it('resolveSystemdRunPath returns the verified absolute path', () => {
+describe('resolveSystemdRunPath', () => {
+  it('returns the verified absolute path only with DBUS session and binary', () => {
     expect(resolveSystemdRunPath({ exists: (p) => p === '/usr/bin/systemd-run', env: { DBUS_SESSION_BUS_ADDRESS: 'x' } }))
       .toBe('/usr/bin/systemd-run')
     expect(resolveSystemdRunPath({ exists: (p) => p === '/bin/systemd-run', env: { DBUS_SESSION_BUS_ADDRESS: 'x' } }))

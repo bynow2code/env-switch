@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { EventEmitter } from 'node:events'
+import path from 'node:path'
 
 const mocks = vi.hoisted(() => ({
-  getPath: vi.fn((name: string) => name === 'userData' ? '/tmp/userData' : '/tmp/temp'),
+  getPath: vi.fn((name: string) => name === 'userData' ? mocks.currentUserData : '/tmp/temp'),
   setPath: vi.fn(),
   requestSingleInstanceLock: vi.fn(() => true),
   quit: vi.fn(),
@@ -21,7 +22,12 @@ const mocks = vi.hoisted(() => ({
   show: vi.fn(),
   isMinimized: vi.fn(() => false),
   registerIpc: vi.fn(),
-  createMainWindow: vi.fn()
+  createMainWindow: vi.fn(),
+  currentUserData: '/tmp/userData',
+  createDataStore: vi.fn((_p?: string) => ({
+    load: () => ({ projects: [{ id: '1', name: 'p', dir: '/d' }] }),
+    save: vi.fn(), filePath: '/tmp/userData/data/data.json'
+  }))
 }))
 
 const appEvents = new EventEmitter()
@@ -56,12 +62,7 @@ vi.mock('electron', () => ({
   Menu: { setApplicationMenu: mocks.setApplicationMenu }
 }))
 
-vi.mock('../../src/main/store/data', () => ({
-  createDataStore: () => ({
-    load: () => ({ projects: [{ id: '1', name: 'p', dir: '/d' }] }),
-    save: vi.fn(), filePath: '/tmp/userData/data/data.json'
-  })
-}))
+vi.mock('../../src/main/store/data', () => ({ createDataStore: (p: string) => mocks.createDataStore(p) }))
 vi.mock('../../src/main/services/project', () => ({
   createProjectService: () => ({ buildProjectView: vi.fn(), getProjectInfo: vi.fn(), switchProject: vi.fn(), emitEnvChanged: vi.fn() })
 }))
@@ -85,6 +86,10 @@ describe('main process entry', () => {
     vi.clearAllMocks()
     mocks.requestSingleInstanceLock.mockReturnValue(true)
     mocks.whenReady.mockImplementation(() => Promise.resolve())
+    mocks.currentUserData = '/tmp/userData'
+    mockElectronApp.isPackaged = true
+    mocks.getPath.mockImplementation((name: string) => name === 'userData' ? mocks.currentUserData : '/tmp/temp')
+    mocks.setPath.mockImplementation((_k: string, p: string) => { mocks.currentUserData = p })
     appEvents.removeAllListeners()
   })
 
@@ -128,6 +133,28 @@ describe('main process entry', () => {
     mocks.getAllWindows.mockReturnValue([])
     appEvents.emit('activate')
     expect(mocks.createMainWindow).toHaveBeenCalledTimes(2)
+  })
+
+  it('dev mode redirects userData and stores data.json/logs inside isolated dev dir', async () => {
+    mockElectronApp.isPackaged = false
+    const errSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.resetModules()
+    await import('../../src/main/index')
+    expect(mocks.setPath).toHaveBeenCalledWith('userData', expect.stringContaining('envswitch-dev-cache'))
+    const expectedData = path.join('/tmp/temp/envswitch-dev-cache', 'data', 'data.json')
+    expect(mocks.createDataStore).toHaveBeenCalledWith(expectedData)
+    expect(mocks.registerIpc.mock.calls[0][0].dataFilePath).toBe(expectedData)
+    expect(mocks.registerIpc.mock.calls[0][0].logFilePath).toContain('envswitch-dev-cache')
+    errSpy.mockRestore()
+  })
+
+  it('packaged mode keeps data.json in real userData', async () => {
+    const errSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.resetModules()
+    await import('../../src/main/index')
+    expect(mocks.setPath).not.toHaveBeenCalledWith('userData', expect.anything())
+    expect(mocks.createDataStore).toHaveBeenCalledWith(path.join('/tmp/userData', 'data', 'data.json'))
+    errSpy.mockRestore()
   })
 
   it('logs fatal errors via uncaughtException handlers', async () => {

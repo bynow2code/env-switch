@@ -73,17 +73,23 @@ describe('watcher manager', () => {
     expect(watch).toHaveBeenCalledTimes(2)
   })
 
-  it('local watcher forwards change/add/unlink events', () => {
+  it('both .env and .env.* watchers forward add, change and unlink events', () => {
     const emit = vi.fn()
     const mgr = makeMgr({ emit })
     const dir = path.join(tmpDir, 'repo')
     fs.mkdirSync(dir)
     mgr.setup('p1', dir)
-    // .env watcher 与 .env.* 目录 watcher 都监听 change
-    const envOnCalls = on.mock.calls.filter((c) => c[0] === 'change')
-    expect(envOnCalls.length).toBe(2)
-    envOnCalls.forEach((c) => c[1]())
-    expect(emit).toHaveBeenCalledWith('env:changed', { projectId: 'p1' })
+    // Both the .env file watcher and .env.* dir watcher register all three events
+    // (rename-over atomic save on .env emits add/unlink rather than change).
+    for (const ev of ['add', 'change', 'unlink']) {
+      const calls = on.mock.calls.filter((c) => c[0] === ev)
+      expect(calls.length).toBe(2)
+      emit.mockClear()
+      calls.forEach((c) => c[1]())
+      expect(emit).toHaveBeenCalledTimes(2)
+      expect(emit).toHaveBeenCalledWith('env:changed', { projectId: 'p1' })
+    }
+    mgr.closeAll()
   })
 
   it('setup uses WSL poller for WSL paths and rebuildWsl only touches WSL projects', () => {

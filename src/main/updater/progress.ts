@@ -1,10 +1,6 @@
-export type UpdateEvent =
-  | { type: 'checking' }
-  | { type: 'available'; version: string; releaseNotes?: string; manualInstall?: boolean; updateKind?: string; downloadUrl?: string }
-  | { type: 'not-available'; version: string }
-  | { type: 'downloading'; progress: number }
-  | { type: 'downloaded'; version?: string | null }
-  | { type: 'error'; message: string }
+import type { UpdateEvent } from '../../shared/types'
+
+export type { UpdateEvent }
 
 export function createProgress(send: (e: UpdateEvent) => void) {
   const busy = new Set<string>()

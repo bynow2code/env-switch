@@ -6,11 +6,8 @@ import type { Logger } from './logger'
 export function createMainWindow(logger: Logger): BrowserWindow {
   Menu.setApplicationMenu(null)
 
-  const iconCandidates = [
-    path.join(__dirname, '../renderer/logo-win.png'),
-    path.join(__dirname, '../../client/dist/logo-win.png')
-  ]
-  const icon = iconCandidates.find((p) => fs.existsSync(p))
+  const iconPath = path.join(__dirname, '../renderer/logo-win.png')
+  const icon = fs.existsSync(iconPath) ? iconPath : undefined
 
   const win = new BrowserWindow({
     width: 1200,

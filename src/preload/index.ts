@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { UpdateEvent } from '../shared/types'
 
 const api = {
   projects: {
@@ -7,8 +8,7 @@ const api = {
     create: (dir: string) => ipcRenderer.invoke('project:create', dir),
     remove: (id: string) => ipcRenderer.invoke('project:delete', id),
     reorder: (ids: string[]) => ipcRenderer.invoke('project:reorder', ids),
-    switch: (id: string, envFileName: string) => ipcRenderer.invoke('project:switch', { id, envFileName }),
-    envFile: (id: string, fileName: string) => ipcRenderer.invoke('project:envFile', { id, fileName })
+    switch: (id: string, envFileName: string) => ipcRenderer.invoke('project:switch', { id, envFileName })
   },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
@@ -23,8 +23,8 @@ const api = {
     check: () => ipcRenderer.invoke('update:check'),
     download: () => ipcRenderer.invoke('update:download'),
     start: () => ipcRenderer.invoke('update:start'),
-    onEvent: (cb: (e: unknown) => void) => {
-      const listener = (_ev: unknown, e: unknown) => cb(e)
+    onEvent: (cb: (e: UpdateEvent) => void) => {
+      const listener = (_ev: unknown, e: unknown) => cb(e as UpdateEvent)
       ipcRenderer.on('update-event', listener)
       return () => ipcRenderer.removeListener('update-event', listener)
     }

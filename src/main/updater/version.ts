@@ -18,10 +18,6 @@ export function compareVersions(a: string, b: string): -1 | 0 | 1 {
   return 0
 }
 
-export function isNewer(current: string, remote: string): boolean {
-  return compareVersions(current, remote) < 0
-}
-
 /** 把 app.getAppPath() 剥到 .app 层级；无法确认 .app 边界时返回 null，交给上层走手动下载 */
 export function deriveAppPath(appPath: string): string | null {
   const match = appPath.match(/^(.*\.app)\/Contents\/Resources\/app(?:\.asar)?$/)

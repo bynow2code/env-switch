@@ -2,11 +2,17 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import type { execFileSync as RealExecFileSync } from 'node:child_process'
 
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp/envswitch-test' } }))
 
 const execFileSync = vi.fn()
-vi.mock('node:child_process', () => ({ execFileSync: (...args: unknown[]) => execFileSync(...args) }))
+let realExecFileSync: typeof RealExecFileSync
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:child_process')>()
+  realExecFileSync = actual.execFileSync
+  return { ...actual, execFileSync: (...args: unknown[]) => execFileSync(...args) }
+})
 
 let tmpDir: string
 beforeEach(() => { tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'envswitch-env-test-')); vi.clearAllMocks() })
@@ -28,28 +34,37 @@ describe('env services', () => {
       'wsl.exe', ['-d', 'Ubuntu', 'cp', '--', '/a', '/b'],
       expect.objectContaining({ stdio: 'pipe', timeout: 5000 })
     )
-    expect(() => wslCopyFile('\\\\wsl.localhost\\Ubuntu\\a', '/local/b')).toThrow('无法解析 WSL 路径')
-    expect(() => wslCopyFile('\\\\wsl.localhost\\Ubuntu\\a', '\\\\wsl.localhost\\Debian\\b')).toThrow('无法解析 WSL 路径')
-    // 非法发行版名（含 shell 元字符）被拒绝
-    expect(() => wslCopyFile('\\\\wsl.localhost\\Ub;ntu\\a', '\\\\wsl.localhost\\Ub;ntu\\b')).toThrow('无法解析 WSL 路径')
+    expect(() => wslCopyFile('\\\\wsl.localhost\\Ubuntu\\a', '/local/b')).toThrow('Unable to parse WSL path')
+    expect(() => wslCopyFile('\\\\wsl.localhost\\Ubuntu\\a', '\\\\wsl.localhost\\Debian\\b')).toThrow('Unable to parse WSL path')
+    expect(() => wslCopyFile('\\\\wsl.localhost\\Ub;ntu\\a', '\\\\wsl.localhost\\Ub;ntu\\b')).toThrow('Unable to parse WSL path')
   })
 
-  it('wslListEnvFilesArgs quotes the path safely and rejects invalid distro', async () => {
+  it('wslListEnvFilesArgs quotes only dir so wildcard expands in real sh (including quote in path)', async () => {
     const { wslListEnvFilesArgs } = await import('../../src/main/services/env')
     expect(wslListEnvFilesArgs('Ubuntu', '/home/me')).toEqual([
-      'wsl.exe', ['-d', 'Ubuntu', 'sh', '-c', "ls -1a '/home/me/.env.*' 2>/dev/null || true"]
+      'wsl.exe', ['-d', 'Ubuntu', 'sh', '-c', "ls -1a '/home/me'/.env.* 2>/dev/null || true"]
     ])
-    // 路径中单引号被转义，避免 shell 注入
     const [, args] = wslListEnvFilesArgs('Ubuntu', "/home/it's")
-    expect(args[4]).toContain("'/home/it'\\''s/.env.*'")
-    expect(() => wslListEnvFilesArgs('Ub;ntu', '/a')).toThrow('非法 WSL 发行版名称')
+    expect(args[4]).toContain("'/home/it'\\''s'/.env.*")
+    expect(() => wslListEnvFilesArgs('Ub;ntu', '/a')).toThrow('Invalid WSL distribution name')
+
+    // Prove real shell expansion using *.envtest names (sandbox intercepts .env* file writes).
+    for (const dir of [tmpDir, path.join(tmpDir, "it's-dir")]) {
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(path.join(dir, 'a.envtest'), 'x')
+      fs.writeFileSync(path.join(dir, 'b.envtest'), 'y')
+      const [, realArgs] = wslListEnvFilesArgs('Ubuntu', dir)
+      const script = realArgs[4].replace('.env.*', '*.envtest')
+      const out = realExecFileSync('sh', ['-c', script], { encoding: 'utf-8' }).trim()
+      expect(out.split('\n').map((l) => path.basename(l)).sort()).toEqual(['a.envtest', 'b.envtest'])
+    }
   })
 
   it('assertSafeChildName rejects path traversal and accepts plain filenames', async () => {
     const { assertSafeChildName } = await import('../../src/main/services/env')
     expect(() => assertSafeChildName('.env.dev')).not.toThrow()
     for (const bad of ['', '.', '..', '../secret', 'a/b', 'a\\b', '/etc/passwd']) {
-      expect(() => assertSafeChildName(bad)).toThrow('非法文件名')
+      expect(() => assertSafeChildName(bad)).toThrow('Invalid file name')
     }
   })
 
@@ -101,7 +116,6 @@ describe('env services', () => {
     const projectDir = path.join(tmpDir, 'proj-empty')
     fs.mkdirSync(projectDir)
     fs.writeFileSync(path.join(projectDir, '.env.dev'), '')
-    // .env 不存在，空 .env.dev 不应被高亮
     expect(getActiveEnvFile(projectDir, ['.env.dev'], () => ({ projects: [] }))).toBe('')
   })
 

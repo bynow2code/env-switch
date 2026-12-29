@@ -9,9 +9,8 @@ import { registerIpc } from './ipc'
 import { createMainWindow } from './window'
 import { consumeMacUpdateError } from './updater/mac'
 
-const REAL_USER_DATA = app.getPath('userData')
-
 if (!app.isPackaged) {
+  // 开发模式隔离 userData（含单实例锁、data.json、日志），避免与正式版同时运行时互相覆盖
   const devCacheDir = path.join(app.getPath('temp'), 'envswitch-dev-cache')
   try {
     fs.mkdirSync(devCacheDir, { recursive: true })
@@ -19,7 +18,8 @@ if (!app.isPackaged) {
   } catch { /* ignore */ }
 }
 
-const logger = createLogger(path.join(REAL_USER_DATA, 'logs'))
+const USER_DATA = app.getPath('userData')
+const logger = createLogger(path.join(USER_DATA, 'logs'))
 const { log, logErr, showFatal, isUpdateRelatedError } = logger
 
 process.on('uncaughtException', (err) => {
@@ -33,7 +33,7 @@ process.on('unhandledRejection', (reason) => {
 let mainWindow: BrowserWindow | null = null
 let wslPollInterval = 10000
 
-const dataFilePath = path.join(REAL_USER_DATA, 'data', 'data.json')
+const dataFilePath = path.join(USER_DATA, 'data', 'data.json')
 const store = createDataStore(dataFilePath)
 
 {
@@ -122,7 +122,7 @@ if (!gotLock) {
         mainWindow.on('closed', () => { mainWindow = null })
       }
     })
-  }).catch((e) => showFatal('启动失败', e instanceof Error ? e.stack || e.message : String(e)))
+  }).catch((e) => showFatal('Failed to start', e instanceof Error ? e.stack || e.message : String(e)))
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()

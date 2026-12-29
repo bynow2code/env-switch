@@ -16,7 +16,7 @@
     "test:watch": "vitest",
     "gen-icons": "node gen-icons.js",
     "build:win": "npm run gen-icons && npm run build && electron-builder --win --x64",
-    "build:win-appimage": "npm run gen-icons && npm run build && electron-builder --linux --x64 -c.linux.target=AppImage",
+    "build:linux-appimage": "npm run gen-icons && npm run build && electron-builder --linux --x64 -c.linux.target=AppImage",
     "build:mac": "npm run gen-icons && npm run build && electron-builder --mac --x64 --arm64",
     "build:linux": "npm run gen-icons && npm run build && electron-builder --linux --x64",
     "client": "npm run dev",
@@ -24,7 +24,7 @@
     "electron-build": "npm run build:win",
     "electron-build-mac": "npm run build:mac",
     "electron-build-linux": "npm run build:linux",
-    "electron-build-linux-appimage": "npm run build:win-appimage"
+    "electron-build-linux-appimage": "npm run build:linux-appimage"
   },
   "dependencies": {
     "chokidar": "^3.6.0",

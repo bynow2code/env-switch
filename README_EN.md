@@ -18,7 +18,7 @@ EnvSwitch centralizes these `.env` files:
 
 - **No directory diving, no manual commands**: all env files live in one window; one click overwrites `.env.xxx` into `.env` and takes effect immediately.
 - **No fear of mistakes**: the UI lists every `.env.xxx` for the project, so it's clear before you switch; the original `.env` content will be overwritten, so back up anything important first.
-- **Always visible**: chokidar watches `.env` for changes and Socket.IO pushes them to the UI in real time, so external edits show up instantly.
+- **Always visible**: chokidar watches `.env` for changes and Electron IPC pushes them to the UI in real time, so external edits show up instantly.
 - **Centralized multi-project management**: manage several project directories together, drag cards to reorder, and the order is auto-persisted.
 
 In short, it's a **"switcher + manager" for `.env`** that turns repetitive environment switching into a few mouse clicks.
@@ -29,7 +29,7 @@ In short, it's a **"switcher + manager" for `.env`** that turns repetitive envir
 |---------|-------------|
 | 📁 **Multi-project management** | Add multiple project directories and centrally manage the env config of all projects |
 | ⚡ **One-click env switch** | Lists the project's `.env.xxx` files; one click overwrites the chosen config into `.env` |
-| 👀 **Real-time monitoring** | Local paths use chokidar; WSL paths fall back to periodic polling — combined with Socket.IO, `.env` changes are pushed to the UI in real time |
+| 👀 **Real-time monitoring** | Local paths use chokidar; WSL paths fall back to periodic polling — combined with Electron IPC, `.env` changes are pushed to the UI in real time |
 | ↔️ **Drag to reorder** | Drag project cards to reorder; the order is auto-persisted |
 | 🟢 **Active config highlight** | Real-time md5 comparison between `.env` and each `.env.xxx`; the matched row is highlighted (light-green background + left green bar) and shows a green "In use" pill; the switch button is always present for one-click re-apply |
 | 🔃 **Manual refresh** | The header "Refresh data" button manually re-fetches all projects, covering cases like WSL where changes can't be auto-detected |

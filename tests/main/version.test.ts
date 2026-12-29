@@ -1,17 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import {
-  normalizeVersion, compareVersions, isNewer, deriveAppPath,
+  normalizeVersion, compareVersions, deriveAppPath,
   buildReplaceScript, parseLatestMacChecksums, decideMacUpdateAction
 } from '../../src/main/updater/version'
 
 describe('version helpers', () => {
-  it('normalizeVersion / compareVersions / isNewer', () => {
+  it('normalizeVersion / compareVersions', () => {
     expect(normalizeVersion(' v1.2.3 ')).toBe('1.2.3')
     expect(compareVersions('1.2.3', '1.2.2')).toBe(1)
     expect(compareVersions('v1.2.3', '1.2.3')).toBe(0)
     expect(compareVersions('1.2', '1.2.1')).toBe(-1)
-    expect(isNewer('1.0.0', '1.0.1')).toBe(true)
-    expect(isNewer('2.0.0', '1.9.9')).toBe(false)
   })
 
   it('deriveAppPath strips to .app level and returns null when boundary unknown', () => {

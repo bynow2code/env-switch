@@ -11,6 +11,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   fs.rmSync(tmpDir, { recursive: true, force: true })
 })
 
@@ -27,21 +28,45 @@ describe('createDataStore', () => {
     expect(store.load()).toEqual(data)
   })
 
-  it('returns empty projects on malformed json', () => {
+  it('returns empty projects on malformed json and backs up file', () => {
     const filePath = path.join(tmpDir, 'data', 'data.json')
     fs.mkdirSync(path.dirname(filePath), { recursive: true })
     fs.writeFileSync(filePath, '{invalid json')
     const store = createDataStore(filePath)
     expect(store.load()).toEqual({ projects: [] })
+    expect(fs.readdirSync(path.dirname(filePath)).some((f) => f.startsWith('data.json.corrupt-'))).toBe(true)
   })
 
-  it('exposes filePath and tolerates save failure', () => {
+  it('returns empty projects and backs up valid JSON with invalid shape', () => {
+    const filePath = path.join(tmpDir, 'data', 'data.json')
+    fs.mkdirSync(path.dirname(filePath), { recursive: true })
+    for (const raw of ['{}', '{"projects":"not-array"}', 'null', '[]']) {
+      fs.writeFileSync(filePath, raw)
+      const store = createDataStore(filePath)
+      expect(store.load()).toEqual({ projects: [] })
+    }
+    expect(fs.readdirSync(path.dirname(filePath)).filter((f) => f.startsWith('data.json.corrupt-')).length).toBe(4)
+  })
+
+  it('exposes filePath and throws on save failure so callers do not report false success', () => {
     const filePath = path.join(tmpDir, 'data', 'data.json')
     const store = createDataStore(filePath)
     expect(store.filePath).toBe(filePath)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const spy = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => { throw new Error('EACCES') })
-    expect(() => store.save({ projects: [] })).not.toThrow()
+    expect(() => store.save({ projects: [] })).toThrow('EACCES')
     spy.mockRestore()
+  })
+
+  it('throws when atomic rename fails and leaves existing data intact', () => {
+    const filePath = path.join(tmpDir, 'data', 'data.json')
+    const store = createDataStore(filePath)
+    store.save({ projects: [{ id: '1', name: 'old', dir: '/old' }] })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const spy = vi.spyOn(fs, 'renameSync').mockImplementation(() => { throw new Error('EBUSY') })
+    expect(() => store.save({ projects: [] })).toThrow('EBUSY')
+    spy.mockRestore()
+    expect(store.load().projects[0].dir).toBe('/old')
   })
 
   it('creates the parent directory on save', () => {
@@ -59,15 +84,5 @@ describe('createDataStore', () => {
     const files = fs.readdirSync(path.dirname(filePath))
     expect(files).toEqual(['data.json'])
     expect(store.load().projects).toHaveLength(1)
-  })
-
-  it('backs up corrupt data file before returning empty', () => {
-    const filePath = path.join(tmpDir, 'corrupt', 'data.json')
-    fs.mkdirSync(path.dirname(filePath), { recursive: true })
-    fs.writeFileSync(filePath, '{bad')
-    const store = createDataStore(filePath)
-    expect(store.load()).toEqual({ projects: [] })
-    const files = fs.readdirSync(path.dirname(filePath))
-    expect(files.some((f) => f.startsWith('data.json.corrupt-'))).toBe(true)
   })
 })

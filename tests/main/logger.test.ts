@@ -48,11 +48,26 @@ describe('logger', () => {
     expect(content).toContain('[CYCLE] [object Object]')
   })
 
+  it('rotates main.log to main.log.1 when exceeding 5MB', () => {
+    const logger = createLogger(logDir)
+    fs.mkdirSync(logDir, { recursive: true })
+    fs.writeFileSync(logger.logFile, Buffer.alloc(5 * 1024 * 1024 + 10, 65))
+    logger.log('after rotate')
+    expect(fs.statSync(`${logger.logFile}.1`).size).toBe(5 * 1024 * 1024 + 10)
+    expect(fs.readFileSync(logger.logFile, 'utf-8')).toContain('after rotate')
+  })
+
+  it('does not rotate small log files', () => {
+    const logger = createLogger(logDir)
+    logger.log('small')
+    expect(fs.existsSync(`${logger.logFile}.1`)).toBe(false)
+  })
+
   it('showFatal logs and shows an error box', () => {
     const logger = createLogger(logDir)
     logger.showFatal('标题', '详情')
     expect(fs.readFileSync(logger.logFile, 'utf-8')).toContain('[FATAL] 标题: 详情')
-    expect(mocks.showErrorBox).toHaveBeenCalledWith('EnvSwitch 启动失败 - 标题', '详情')
+    expect(mocks.showErrorBox).toHaveBeenCalledWith('EnvSwitch Error - 标题', '详情')
   })
 
   it('showFatal tolerates dialog failure', () => {

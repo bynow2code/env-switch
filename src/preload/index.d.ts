@@ -1,4 +1,4 @@
-import type { ProjectView, Settings } from '../shared/types'
+import type { AppInfo, ProjectView, Settings, UpdateEvent } from '../shared/types'
 
 export interface EnvSwitchApi {
   projects: {
@@ -8,14 +8,13 @@ export interface EnvSwitchApi {
     remove(id: string): Promise<{ success: true }>
     reorder(ids: string[]): Promise<{ success: true }>
     switch(id: string, envFileName: string): Promise<ProjectView>
-    envFile(id: string, fileName: string): Promise<{ fileName: string; vars: Record<string, string> }>
   }
   settings: {
     get(): Promise<Settings>
     set(v: number): Promise<Settings>
   }
   app: {
-    getInfo(): Promise<Record<string, unknown>>
+    getInfo(): Promise<AppInfo>
     selectFolder(): Promise<string | null>
     openExternal(url: string): Promise<void>
   }
@@ -23,7 +22,7 @@ export interface EnvSwitchApi {
     check(): Promise<void>
     download(): Promise<void>
     start(): Promise<void>
-    onEvent(cb: (e: unknown) => void): () => void
+    onEvent(cb: (e: UpdateEvent) => void): () => void
   }
   onEnvChanged(cb: (p: { projectId: string }) => void): () => void
   onEnvChecking(cb: (p: { projectId: string }) => void): () => void

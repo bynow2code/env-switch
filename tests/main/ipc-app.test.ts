@@ -36,7 +36,7 @@ describe('app IPC handlers', () => {
     dialog.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/a', '/b'] })
     expect(await handlers.get(IPC_CHANNELS.APP_SELECT_FOLDER)!()).toBe('/a')
     expect(dialog.showOpenDialog).toHaveBeenCalledWith(win, {
-      title: '选择项目根目录', properties: ['openDirectory', 'createDirectory']
+      title: 'Select Project Root Directory', properties: ['openDirectory', 'createDirectory']
     })
   })
 

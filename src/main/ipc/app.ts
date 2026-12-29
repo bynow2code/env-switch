@@ -18,7 +18,7 @@ export function registerAppIpc(deps: AppIpcDeps): void {
     const win = getWindow()
     if (!win) return null
     const result = await dialog.showOpenDialog(win, {
-      title: '选择项目根目录',
+      title: 'Select Project Root Directory',
       properties: ['openDirectory', 'createDirectory']
     })
     if (result.canceled || result.filePaths.length === 0) return null

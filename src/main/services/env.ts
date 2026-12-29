@@ -27,14 +27,14 @@ export function isWslPath(filePath: string): boolean {
 // 校验文件名是项目目录的直接子项（basename），防止路径穿越（../、绝对路径、分隔符）
 export function assertSafeChildName(name: string): void {
   if (!name || name === '.' || name === '..' || name.includes('/') || name.includes('\\') || path.isAbsolute(name)) {
-    throw new Error('非法文件名')
+    throw new Error('Invalid file name')
   }
 }
 
 export function wslCopyFile(sourcePath: string, targetPath: string): void {
   const source = parseWslPath(sourcePath)
   const target = parseWslPath(targetPath)
-  if (!source || !target || source.distro !== target.distro) throw new Error('无法解析 WSL 路径')
+  if (!source || !target || source.distro !== target.distro) throw new Error('Unable to parse WSL path')
   // 用 execFileSync 传参数组：不经 cmd.exe 字符串拼接，避免命令注入
   execFileSync('wsl.exe', ['-d', source.distro, 'cp', '--', source.linuxPath, target.linuxPath], {
     stdio: 'pipe', timeout: 5000
@@ -43,8 +43,9 @@ export function wslCopyFile(sourcePath: string, targetPath: string): void {
 
 // 返回 [可执行程序, 参数数组]，供 execFile 使用，避免 shell 解析
 export function wslListEnvFilesArgs(distro: string, linuxPath: string): [string, string[]] {
-  if (!DISTRO_RE.test(distro)) throw new Error('非法 WSL 发行版名称')
-  const script = `ls -1a ${shellQuote(linuxPath + '/.env.*')} 2>/dev/null || true`
+  if (!DISTRO_RE.test(distro)) throw new Error('Invalid WSL distribution name')
+  // 引号只包目录，通配符 .env.* 放在引号外，否则 shell 不会展开 *
+  const script = `ls -1a ${shellQuote(linuxPath)}/.env.* 2>/dev/null || true`
   return ['wsl.exe', ['-d', distro, 'sh', '-c', script]]
 }
 

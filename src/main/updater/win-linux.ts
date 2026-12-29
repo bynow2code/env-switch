@@ -86,7 +86,7 @@ export function registerWinLinuxUpdater(deps: UpdaterCommonDeps & { isAppImage?:
     if (!progress.claim('check')) { log('[UPDATE] checkForUpdates 忽略 - 正在检查中'); return }
     log('[UPDATE] 开始 checkForUpdates() …（最多等待 20s）')
     try {
-      await withTimeout(autoUpdater.checkForUpdates(), 20000, '检查更新超时（可能网络无法访问 GitHub，请检查网络或代理）')
+      await withTimeout(autoUpdater.checkForUpdates(), 20000, 'Update check timed out (GitHub may be unreachable; check network or proxy)')
     } catch (e) {
       log(`[UPDATE] checkForUpdates 失败/超时: ${e instanceof Error ? e.message : String(e)}`)
       send({ type: 'error', message: e instanceof Error ? e.message : String(e) })
@@ -121,26 +121,30 @@ export function registerWinLinuxUpdater(deps: UpdaterCommonDeps & { isAppImage?:
       // Linux AppImage：electron-updater 只负责换文件，重启交给 systemd-run（见 linuxRelaunch.ts）
       ;(autoUpdater as any).autoRunAppAfterInstall = false
       let destination: string | null = null
-      let installed = false
       const onRenamed = (filePath: string): void => { destination = filePath }
-      // BaseUpdater.quitAndInstall 仅在 doInstall 成功时发出 before-quit-for-update
-      const onBeforeQuit = (): void => { installed = true }
-      autoUpdater.on('appimage-filename-updated', onRenamed)
-      // before-quit-for-update 由 BaseUpdater 发出，但不在 electron-updater 的公开事件类型中
-      ;(autoUpdater as any).on('before-quit-for-update', onBeforeQuit)
-      try {
-        autoUpdater.quitAndInstall()
-      } finally {
+      const cleanup = (): void => {
         autoUpdater.off('appimage-filename-updated', onRenamed)
         ;(autoUpdater as any).off('before-quit-for-update', onBeforeQuit)
       }
-      // 安装失败（未装成）时不能释放单实例锁或拉起，避免启动第二个旧版本
-      if (!installed) return
-      app.releaseSingleInstanceLock()
-      // 同名/无版本号 AppImage 覆盖安装不会 emit appimage-filename-updated，
-      // 此时 destination 为 null 但文件已就位，应回退用运行中的 APPIMAGE 路径重启
-      const target = destination || runningAppImage
-      if (target) relaunch(target)
+      // BaseUpdater.quitAndInstall 在 setImmediate 里才发 before-quit-for-update 并 app.quit()，
+      // 所以重启逻辑必须放在事件回调内，不能在 quitAndInstall() 同步返回后检查并移除监听器。
+      const onBeforeQuit = (): void => {
+        cleanup()
+        app.releaseSingleInstanceLock()
+        const target = destination || runningAppImage
+        if (target) relaunch(target)
+      }
+      autoUpdater.on('appimage-filename-updated', onRenamed)
+      ;(autoUpdater as any).on('before-quit-for-update', onBeforeQuit)
+      try {
+        autoUpdater.quitAndInstall()
+      } catch (e) {
+        cleanup()
+        throw e
+      }
+      // 安装失败（doInstall 返回 false）时 quitAndInstallCalled 会被重置为 false，
+      // 此时清理监听器，避免下次正常退出误触发 relaunch 或释放单实例锁
+      if (!(autoUpdater as any).quitAndInstallCalled) cleanup()
     } catch (e) {
       send({ type: 'error', message: e instanceof Error ? e.message : String(e) })
     }

@@ -1,11 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import type { IpcMain } from 'electron'
-import { IPC_CHANNELS, type Project, type ProjectView } from '../../shared/types'
+import { IPC_CHANNELS, type Project } from '../../shared/types'
 import type { ProjectService } from '../services/project'
 import type { DataStore } from '../store/data'
-import { isWslPath, parseWslPath, parseEnvFile, assertSafeChildName } from '../services/env'
+import { isWslPath, parseWslPath, assertSafeChildName } from '../services/env'
 
 export interface ProjectIpcDeps {
   ipcMain: IpcMain
@@ -15,89 +16,85 @@ export interface ProjectIpcDeps {
   closeWatcher: (id: string) => void
 }
 
-function dirExists(dir: string): boolean {
+function isDirAsync(dir: string): Promise<boolean> {
   if (isWslPath(dir)) {
     const parsed = parseWslPath(dir)
-    if (!parsed) return false
-    try {
-      // 用 execFileSync 传参数组，避免 shell 注入；退出码 0 表示目录存在
-      execFileSync('wsl.exe', ['-d', parsed.distro, 'test', '-d', parsed.linuxPath], {
-        stdio: 'pipe', timeout: 5000
-      })
-      return true
-    } catch { return false }
+    if (!parsed) return Promise.resolve(false)
+    // 用 execFile 参数数组异步检查目录，避免阻塞主进程且无 shell 注入
+    return new Promise((resolve) => {
+      execFile('wsl.exe', ['-d', parsed.distro, 'test', '-d', parsed.linuxPath], {
+        timeout: 5000, windowsHide: true
+      }, (err) => resolve(!err))
+    })
   }
-  return fs.existsSync(dir)
+  try {
+    return Promise.resolve(fs.existsSync(dir) && fs.statSync(dir).isDirectory())
+  } catch {
+    return Promise.resolve(false)
+  }
 }
 
 export function registerProjectIpc(deps: ProjectIpcDeps): void {
   const { ipcMain, store, projects, setupWatcher, closeWatcher } = deps
   const h = (ch: string, fn: (...args: any[]) => unknown) => ipcMain.handle(ch, fn)
 
-  h(IPC_CHANNELS.PROJECT_LIST, () => {
+  h(IPC_CHANNELS.PROJECT_LIST, async () => {
     const data = store.load()
-    return data.projects.map((p: Project) => projects.buildProjectView(p, false))
+    return Promise.all(data.projects.map((p: Project) => projects.buildProjectView(p)))
   })
 
-  h(IPC_CHANNELS.PROJECT_GET, (_e: unknown, id: string) => {
+  h(IPC_CHANNELS.PROJECT_GET, async (_e: unknown, id: string) => {
     const p = store.load().projects.find((x: Project) => x.id === id)
-    if (!p) throw new Error('项目不存在')
-    return projects.buildProjectView(p, true)
+    if (!p) throw new Error('Project not found')
+    return projects.buildProjectView(p)
   })
 
-  h(IPC_CHANNELS.PROJECT_CREATE, (_e: unknown, dir: string) => {
-    if (!dir) throw new Error('请提供项目目录')
+  h(IPC_CHANNELS.PROJECT_CREATE, async (_e: unknown, dir: string) => {
+    if (!dir) throw new Error('Project directory is required')
     const normalizedDir = isWslPath(dir) ? dir : path.resolve(dir)
-    if (!dirExists(normalizedDir)) throw new Error('目录不存在')
+    if (!(await isDirAsync(normalizedDir))) throw new Error('Directory does not exist')
     const data = store.load()
-    if (data.projects.find((p: Project) => p.dir.toLowerCase() === normalizedDir.toLowerCase())) {
-      throw new Error('该项目已添加')
+    const key = (s: string) => process.platform === 'win32' ? s.toLowerCase() : s
+    if (data.projects.find((p: Project) => key(p.dir) === key(normalizedDir))) {
+      throw new Error('This project is already added')
     }
     const project: Project = {
-      id: Date.now().toString(),
+      id: randomUUID(),
       name: path.basename(normalizedDir),
       dir: normalizedDir
     }
     data.projects.push(project)
     store.save(data)
     setupWatcher(project.id, project.dir)
-    return projects.buildProjectView(project, false)
+    return projects.buildProjectView(project)
   })
 
-  h(IPC_CHANNELS.PROJECT_DELETE, (_e: unknown, id: string) => {
+  h(IPC_CHANNELS.PROJECT_DELETE, async (_e: unknown, id: string) => {
     const data = store.load()
     const idx = data.projects.findIndex((p: Project) => p.id === id)
-    if (idx === -1) throw new Error('项目不存在')
-    closeWatcher(id)
+    if (idx === -1) throw new Error('Project not found')
     data.projects.splice(idx, 1)
     store.save(data)
+    closeWatcher(id)
     return { success: true }
   })
 
-  h(IPC_CHANNELS.PROJECT_REORDER, (_e: unknown, ids: string[]) => {
-    if (!Array.isArray(ids)) throw new Error('请提供 ids 数组')
+  h(IPC_CHANNELS.PROJECT_REORDER, async (_e: unknown, ids: string[]) => {
+    if (!Array.isArray(ids)) throw new Error('ids array is required')
+    const uniqueIds = Array.from(new Set(ids))
     const data = store.load()
-    const ordered = ids
+    const ordered = uniqueIds
       .map((id) => data.projects.find((p: Project) => p.id === id))
       .filter(Boolean) as Project[]
-    const remaining = data.projects.filter((p: Project) => !ids.includes(p.id))
+    const remaining = data.projects.filter((p: Project) => !uniqueIds.includes(p.id))
     data.projects = [...ordered, ...remaining]
     store.save(data)
     return { success: true }
   })
 
-  h(IPC_CHANNELS.PROJECT_SWITCH, (_e: unknown, { id, envFileName }: { id: string; envFileName: string }) => {
-    if (!envFileName) throw new Error('请提供 env 文件名')
+  h(IPC_CHANNELS.PROJECT_SWITCH, async (_e: unknown, { id, envFileName }: { id: string; envFileName: string }) => {
+    if (!envFileName) throw new Error('Environment file name is required')
     assertSafeChildName(envFileName)
     return projects.switchProject(id, envFileName)
-  })
-
-  h(IPC_CHANNELS.PROJECT_ENV_FILE, (_e: unknown, { id, fileName }: { id: string; fileName: string }) => {
-    const p = store.load().projects.find((x: Project) => x.id === id)
-    if (!p) throw new Error('项目不存在')
-    assertSafeChildName(fileName)
-    const fp = path.join(p.dir, fileName)
-    if (!fs.existsSync(fp)) throw new Error('文件不存在')
-    return { fileName, vars: parseEnvFile(fp) }
   })
 }

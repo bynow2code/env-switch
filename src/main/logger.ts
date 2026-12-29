@@ -17,6 +17,12 @@ export function createLogger(logDir: string) {
     console.log(`[Main] ${message}`)
     try {
       if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true })
+      // 单文件超过 5MB 时滚动为 .1 备份，避免无限增长
+      try {
+        if (fs.existsSync(logFile) && fs.statSync(logFile).size > 5 * 1024 * 1024) {
+          fs.renameSync(logFile, `${logFile}.1`)
+        }
+      } catch { /* ignore rotation failure */ }
       fs.appendFileSync(logFile, `[${new Date().toISOString()}] ${message}\n`)
     } catch { /* 日志写入失败不阻塞主流程 */ }
   }
@@ -27,7 +33,7 @@ export function createLogger(logDir: string) {
 
   function showFatal(title: string, detail: string): void {
     logErr('FATAL', `${title}: ${detail}`)
-    try { dialog.showErrorBox(`EnvSwitch 启动失败 - ${title}`, detail) } catch { /* ignore */ }
+    try { dialog.showErrorBox(`EnvSwitch Error - ${title}`, detail) } catch { /* ignore */ }
   }
 
   function isUpdateRelatedError(reason: unknown): boolean {
