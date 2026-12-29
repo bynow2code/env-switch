@@ -40,6 +40,12 @@ describe('registerUpdater dispatch', () => {
     expect(mocks.registerMacUpdater).not.toHaveBeenCalled()
   })
 
+  it('localizes dev-mode update prompt when getLang returns zh', () => {
+    registerUpdater({ ...deps, getLang: () => 'zh' })
+    handlers.get('update:check')!()
+    expect(deps.send).toHaveBeenCalledWith({ type: 'error', message: '当前为开发模式，自动更新仅在打包版本中可用。' })
+  })
+
   it('dispatches to mac updater on darwin', () => {
     const orig = process.platform
     Object.defineProperty(process, 'platform', { value: 'darwin' })

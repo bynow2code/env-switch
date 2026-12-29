@@ -10,6 +10,9 @@ export function createMainWindow(logger: Logger): BrowserWindow {
   const icon = fs.existsSync(iconPath) ? iconPath : undefined
 
   const win = new BrowserWindow({
+    // macOS 使用原生内嵌红绿灯标题栏，与毛玻璃工具栏融为一体；Win/Linux 保留原生系统标题栏
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    trafficLightPosition: process.platform === 'darwin' ? { x: 14, y: 19 } : undefined,
     width: 1200,
     height: 720,
     minWidth: 900,

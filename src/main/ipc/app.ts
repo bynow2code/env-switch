@@ -1,5 +1,6 @@
 import type { IpcMain, BrowserWindow, dialog as Dialog, shell as Shell } from 'electron'
 import { IPC_CHANNELS } from '../../shared/types'
+import { t, type AppLanguage } from '../../shared/i18n'
 
 export interface AppIpcDeps {
   ipcMain: IpcMain
@@ -7,10 +8,11 @@ export interface AppIpcDeps {
   dialog: typeof Dialog
   shell: typeof Shell
   getInfoPayload: () => Record<string, unknown>
+  getLang?: () => AppLanguage
 }
 
 export function registerAppIpc(deps: AppIpcDeps): void {
-  const { ipcMain, getWindow, dialog, shell, getInfoPayload } = deps
+  const { ipcMain, getWindow, dialog, shell, getInfoPayload, getLang } = deps
 
   ipcMain.handle(IPC_CHANNELS.APP_GET_INFO, () => getInfoPayload())
 
@@ -18,7 +20,7 @@ export function registerAppIpc(deps: AppIpcDeps): void {
     const win = getWindow()
     if (!win) return null
     const result = await dialog.showOpenDialog(win, {
-      title: 'Select Project Root Directory',
+      title: t(getLang ? getLang() : 'en', 'selectFolderTitle'),
       properties: ['openDirectory', 'createDirectory']
     })
     if (result.canceled || result.filePaths.length === 0) return null

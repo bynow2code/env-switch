@@ -3,6 +3,8 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import type { AppData } from '../../shared/types'
+import { t, type AppLanguage } from '../../shared/i18n'
+import { parseEnvEntries } from '../../shared/envFormat'
 
 // WSL 发行版名只允许字母数字、-、_、.（不含空白与 shell 元字符）
 const DISTRO_RE = /^[A-Za-z0-9_.-]+$/
@@ -25,16 +27,16 @@ export function isWslPath(filePath: string): boolean {
 }
 
 // 校验文件名是项目目录的直接子项（basename），防止路径穿越（../、绝对路径、分隔符）
-export function assertSafeChildName(name: string): void {
+export function assertSafeChildName(name: string, lang: AppLanguage = 'en'): void {
   if (!name || name === '.' || name === '..' || name.includes('/') || name.includes('\\') || path.isAbsolute(name)) {
-    throw new Error('Invalid file name')
+    throw new Error(t(lang, 'invalidFileName'))
   }
 }
 
-export function wslCopyFile(sourcePath: string, targetPath: string): void {
+export function wslCopyFile(sourcePath: string, targetPath: string, lang: AppLanguage = 'en'): void {
   const source = parseWslPath(sourcePath)
   const target = parseWslPath(targetPath)
-  if (!source || !target || source.distro !== target.distro) throw new Error('Unable to parse WSL path')
+  if (!source || !target || source.distro !== target.distro) throw new Error(t(lang, 'invalidWslPath'))
   // 用 execFileSync 传参数组：不经 cmd.exe 字符串拼接，避免命令注入
   execFileSync('wsl.exe', ['-d', source.distro, 'cp', '--', source.linuxPath, target.linuxPath], {
     stdio: 'pipe', timeout: 5000
@@ -45,7 +47,7 @@ export function wslCopyFile(sourcePath: string, targetPath: string): void {
 export function wslListEnvFilesArgs(distro: string, linuxPath: string): [string, string[]] {
   if (!DISTRO_RE.test(distro)) throw new Error('Invalid WSL distribution name')
   // 引号只包目录，通配符 .env.* 放在引号外，否则 shell 不会展开 *
-  const script = `ls -1a ${shellQuote(linuxPath)}/.env.* 2>/dev/null || true`
+  const script = `ls -1ad ${shellQuote(linuxPath)}/.env.* 2>/dev/null || true`
   return ['wsl.exe', ['-d', distro, 'sh', '-c', script]]
 }
 
@@ -79,24 +81,11 @@ export function getActiveEnvFile(projectDir: string, envFiles: string[], load: (
 }
 
 export function parseEnvFile(filePath: string): Record<string, string> {
-  const result: Record<string, string> = {}
   try {
-    if (!fs.existsSync(filePath)) return result
-    const lines = fs.readFileSync(filePath, 'utf-8').split('\n')
-    for (const line of lines) {
-      const trimmed = line.trim()
-      if (!trimmed || trimmed.startsWith('#')) continue
-      const eqIdx = trimmed.indexOf('=')
-      if (eqIdx === -1) continue
-      const key = trimmed.substring(0, eqIdx).trim()
-      let value = trimmed.substring(eqIdx + 1).trim()
-      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-        value = value.slice(1, -1)
-      }
-      result[key] = value
-    }
-  } catch { /* 解析失败返回已解析部分 */ }
-  return result
+    if (!fs.existsSync(filePath)) return {}
+    return Object.fromEntries(parseEnvEntries(fs.readFileSync(filePath, 'utf-8')))
+  } catch { /* 读取失败返回空 */ }
+  return {}
 }
 
 export function hashStr(s: string): number {

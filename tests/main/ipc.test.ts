@@ -48,7 +48,8 @@ describe('project IPC handlers', () => {
   it('registers project channels (no unused project:envFile channel)', () => {
     for (const ch of [
       IPC_CHANNELS.PROJECT_LIST, IPC_CHANNELS.PROJECT_GET, IPC_CHANNELS.PROJECT_CREATE,
-      IPC_CHANNELS.PROJECT_DELETE, IPC_CHANNELS.PROJECT_REORDER, IPC_CHANNELS.PROJECT_SWITCH
+      IPC_CHANNELS.PROJECT_DELETE, IPC_CHANNELS.PROJECT_REORDER, IPC_CHANNELS.PROJECT_SWITCH,
+      IPC_CHANNELS.PROJECT_VIEW_FILE
     ]) expect(handlers.has(ch)).toBe(true)
     expect(handlers.has('project:envFile')).toBe(false)
   })
@@ -110,6 +111,57 @@ describe('project IPC handlers', () => {
     expect(data.projects.map((p: any) => p.id)).toEqual(['2', '1'])
   })
 
+  it('project:view-file returns target and current .env content with safety checks', () => {
+    const files: Record<string, string> = {
+      '/p/.env.prod': 'APP_ENV=prod\n',
+      '/p/.env': 'APP_ENV=dev\n'
+    }
+    vi.spyOn(fs, 'existsSync').mockImplementation((p: any) => String(p) in files)
+    vi.spyOn(fs, 'readFileSync').mockImplementation(((p: any) => files[String(p)] ?? '') as any)
+    vi.spyOn(fs, 'statSync').mockImplementation(() => ({ isDirectory: () => false, size: 20 }) as any)
+
+    const res = handlers.get(IPC_CHANNELS.PROJECT_VIEW_FILE)!(null, { id: '1', fileName: '.env.prod' })
+    expect(res).toEqual({ fileName: '.env.prod', content: 'APP_ENV=prod\n', currentContent: 'APP_ENV=dev\n' })
+    expect(() => handlers.get(IPC_CHANNELS.PROJECT_VIEW_FILE)!(null, { id: '1', fileName: '../secret' })).toThrow('Invalid file name')
+    expect(() => handlers.get(IPC_CHANNELS.PROJECT_VIEW_FILE)!(null, { id: 'nope', fileName: '.env.prod' })).toThrow('Project not found')
+    expect(() => handlers.get(IPC_CHANNELS.PROJECT_VIEW_FILE)!(null, { id: '1', fileName: '.env.missing' })).toThrow('.env.missing does not exist')
+  })
+
+  it('project:view-file rejects files larger than 1MB', () => {
+    vi.spyOn(fs, 'existsSync').mockReturnValue(true)
+    vi.spyOn(fs, 'statSync').mockReturnValue({ isDirectory: () => false, size: 1024 * 1024 + 1 } as any)
+    expect(() => handlers.get(IPC_CHANNELS.PROJECT_VIEW_FILE)!(null, { id: '1', fileName: '.env.big' })).toThrow('too large')
+  })
+
+  it('project:save-file writes .env and .env.xxx atomically-safe within whitelist only', () => {
+    const writeSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => {})
+    vi.spyOn(fs, 'existsSync').mockReturnValue(true)
+    vi.spyOn(fs, 'statSync').mockImplementation(() => ({ isDirectory: () => false, isFile: () => true, size: 10 }) as any)
+
+    expect(handlers.get(IPC_CHANNELS.PROJECT_SAVE_FILE)!(null, { id: '1', fileName: '.env.prod', content: 'A=2' })).toEqual({ success: true })
+    expect(writeSpy).toHaveBeenCalledWith(path.join('/p', '.env.prod'), 'A=2', 'utf-8')
+    expect(handlers.get(IPC_CHANNELS.PROJECT_SAVE_FILE)!(null, { id: '1', fileName: '.env', content: 'A=3\n' })).toEqual({ success: true })
+
+    for (const bad of ['package.json', '.env.example', '../secret', 'sub/.env.x']) {
+      expect(() => handlers.get(IPC_CHANNELS.PROJECT_SAVE_FILE)!(null, { id: '1', fileName: bad, content: 'x' })).toThrow('Invalid file name')
+    }
+    expect(() => handlers.get(IPC_CHANNELS.PROJECT_SAVE_FILE)!(null, { id: '1', fileName: '.env.a', content: 'x'.repeat(1024 * 1024 + 1) })).toThrow('too large')
+    expect(writeSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('project:save-file localizes write failure and missing file errors', () => {
+    vi.spyOn(fs, 'existsSync').mockReturnValue(true)
+    vi.spyOn(fs, 'statSync').mockImplementation(() => ({ isDirectory: () => false, isFile: () => true, size: 5 }) as any)
+    vi.spyOn(fs, 'writeFileSync').mockImplementation(() => { throw new Error('EACCES') })
+    registerProjectIpc({
+      ipcMain, store, projects, setupWatcher, closeWatcher, getLang: () => 'zh'
+    } as never)
+    expect(() => handlers.get(IPC_CHANNELS.PROJECT_SAVE_FILE)!(null, { id: '1', fileName: '.env', content: 'A=1' })).toThrow('保存文件失败: EACCES')
+
+    vi.spyOn(fs, 'existsSync').mockImplementation((p: any) => !String(p).endsWith('.env'))
+    expect(() => handlers.get(IPC_CHANNELS.PROJECT_SAVE_FILE)!(null, { id: '1', fileName: '.env', content: 'A=1' })).toThrow('.env 文件不存在')
+  })
+
   it('project:switch delegates to project service with validation', async () => {
     await expect(handlers.get(IPC_CHANNELS.PROJECT_SWITCH)!(null, { id: '1', envFileName: '' })).rejects.toThrow('Environment file name is required')
     await expect(handlers.get(IPC_CHANNELS.PROJECT_SWITCH)!(null, { id: '1', envFileName: '../evil' })).rejects.toThrow('Invalid file name')
@@ -123,39 +175,91 @@ describe('settings IPC handlers', () => {
   let ipcMain: any
   let data: any
   let store: any
+  let langSetting: any
+  let intervalVal: number
   const watchers = { rebuildWsl: vi.fn() }
   const setPollInterval = vi.fn()
 
   beforeEach(async () => {
     handlers.clear()
     vi.clearAllMocks()
+    langSetting = 'auto'
+    intervalVal = 10000
     ipcMain = (await import('electron')).ipcMain
     data = { projects: [{ id: '1', name: 'p', dir: '/d' }] }
     store = { load: () => data, save: (d: any) => { data = d }, filePath: '/tmp/data.json' }
-    registerSettingsIpc({ ipcMain, store, watchers, getPollInterval: () => 10000, setPollInterval } as never)
+    setPollInterval.mockImplementation((v: number) => { intervalVal = v })
+    registerSettingsIpc({
+      ipcMain, store, watchers, getPollInterval: () => intervalVal, setPollInterval,
+      getLanguageSetting: () => langSetting, setLanguageSetting: (l: any) => { langSetting = l }
+    } as never)
   })
 
-  it('settings:get returns current interval', () => {
-    expect(handlers.get(IPC_CHANNELS.SETTINGS_GET)!()).toEqual({ wslPollInterval: 10000 })
+  it('settings:get returns current interval and default auto language/theme/autocheck', () => {
+    expect(handlers.get(IPC_CHANNELS.SETTINGS_GET)!()).toEqual({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: true, theme: 'auto' })
   })
 
-  it('settings:set validates range', () => {
+  it('settings:set validates interval range', () => {
     for (const bad of [100, 70000, 1.5, NaN, 'abc']) {
-      expect(() => handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, bad)).toThrow('Interval must be')
+      expect(() => handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { wslPollInterval: bad })).toThrow('Interval must be')
     }
   })
 
-  it('settings:set persists, updates interval and rebuilds WSL watchers', () => {
-    expect(handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, 5000)).toEqual({ wslPollInterval: 5000 })
+  it('settings:set persists interval, updates interval and rebuilds WSL watchers', () => {
+    expect(handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { wslPollInterval: 5000 })).toEqual({ wslPollInterval: 5000, language: 'auto', autoCheckUpdates: true, theme: 'auto' })
     expect(data.wslPollInterval).toBe(5000)
     expect(setPollInterval).toHaveBeenCalledWith(5000)
     expect(watchers.rebuildWsl).toHaveBeenCalledWith(data.projects)
   })
 
-  it('settings:set propagates save failure before applying side effects', () => {
-    store.save = () => { throw new Error('EACCES') }
-    expect(() => handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, 5000)).toThrow('EACCES')
+  it('settings:set persists language without rebuilding WSL watchers and validates values', () => {
+    expect(handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { language: 'zh' })).toEqual({ wslPollInterval: 10000, language: 'zh', autoCheckUpdates: true, theme: 'auto' })
+    expect(data.language).toBe('zh')
+    expect(langSetting).toBe('zh')
     expect(setPollInterval).not.toHaveBeenCalled()
     expect(watchers.rebuildWsl).not.toHaveBeenCalled()
+
+    expect(handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { language: 'en' })).toEqual({ wslPollInterval: 10000, language: 'en', autoCheckUpdates: true, theme: 'auto' })
+    expect(handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { language: 'auto' })).toEqual({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: true, theme: 'auto' })
+
+    for (const bad of ['fr', 'AUTO', 1, null]) {
+      expect(() => handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { language: bad })).toThrow('Language must be auto, en or zh')
+    }
+    for (const bad of [null, 5, {}]) {
+      expect(() => handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, bad)).toThrow('Invalid settings')
+    }
+    expect(store.load()).toEqual(data)
+  })
+
+  it('settings:set validates and persists autoCheckUpdates and theme', () => {
+    const res = handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { autoCheckUpdates: false, theme: 'dark' })
+    expect(res).toEqual({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: false, theme: 'dark' })
+    expect(store.load().autoCheckUpdates).toBe(false)
+    expect(store.load().theme).toBe('dark')
+    expect(watchers.rebuildWsl).not.toHaveBeenCalled()
+
+    expect(() => handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { autoCheckUpdates: 'yes' })).toThrow('Invalid settings')
+    expect(() => handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { theme: 'blue' })).toThrow('Invalid settings')
+  })
+
+  it('settings:set propagates save failure before applying side effects', () => {
+    store.save = () => { throw new Error('EACCES') }
+    expect(() => handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { wslPollInterval: 5000, language: 'zh' })).toThrow('EACCES')
+    expect(setPollInterval).not.toHaveBeenCalled()
+    expect(watchers.rebuildWsl).not.toHaveBeenCalled()
+    expect(langSetting).toBe('auto')
+  })
+
+  it('localizes settings and project errors via getLang', () => {
+    registerSettingsIpc({
+      ipcMain, store, watchers, getPollInterval: () => 10000, setPollInterval, getLang: () => 'zh'
+    } as never)
+    expect(() => handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { wslPollInterval: 10 })).toThrow('间隔必须')
+
+    registerProjectIpc({
+      ipcMain, store, projects: { buildProjectView: vi.fn(), switchProject: vi.fn() },
+      setupWatcher: vi.fn(), closeWatcher: vi.fn(), getLang: () => 'zh'
+    } as never)
+    return expect(handlers.get(IPC_CHANNELS.PROJECT_GET)!(null, 'missing')).rejects.toThrow('项目不存在')
   })
 })

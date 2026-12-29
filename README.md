@@ -25,10 +25,11 @@
 | Feature | How it helps you |
 |---------|-----------------|
 | 📁 **Everything on one screen** | Add as many project folders as you want. Each project gets its own card showing the name and environment currently in use. |
+| 🔍 **Peek & compare before switching** | Want to know what a config says or how it differs from what you have now? Click the small eye icon on any row to open a side-by-side comparison: **current `.env` on the left and that `.env.xxx` on the right** (you can switch the right-hand file from its dropdown). Differences line up row by row in red and green. Both sides can be edited directly right there, and nothing is written until you click that side's own **Save .env / 保存 .env.xxx** button (green lines are added, red lines get replaced). |
 | ⚡ **Switch with one click** | Every config file in the folder is listed by name. Click the arrow button next to one and it becomes your project's active `.env` right away. |
 | 🟢 **Always know what's in use** | A green highlight and an **Active** badge mark the file that matches your current `.env`. If you edited `.env` by hand so it no longer matches any file, no badge is shown — so what you see is always honest. |
 | 🔁 **Re-apply any time** | Switch buttons stay available even on the active row. If that config file changed outside EnvSwitch, one click applies the latest version again. |
-| 👀 **Keeps itself up to date** | Edit a settings file in another app and EnvSwitch refreshes the card for you. Want it right now? Click the refresh button on one card or the refresh-all button at the top. |
+| 👀 **Keeps itself up to date** | Edit a settings file in another app and EnvSwitch refreshes the card for you. Want it right now? Click the refresh button on one card or the refresh-all button at the top — a small floating confirmation banner pops up to let you know the refresh finished (or if it failed). |
 | 🐧 **Works with WSL on Windows** | You can add project folders stored inside WSL just like normal folders. EnvSwitch checks them for changes regularly (every 10 seconds by default, adjustable in **Settings**). |
 | ↔️ **Arrange cards your way** | Drag the `⠿` handle on any card to put your most-used projects first. The order is remembered next time you open the app. |
 | 🛡️ **Removing is safe** | Clicking **Remove** only takes a project off your EnvSwitch list. It **never deletes any files** in your project folder. |
@@ -51,7 +52,7 @@ Go to the **[Releases page](https://github.com/bynow2code/env-switch/releases)**
 
 ## How to use
 
-The app's interface is in English; the English labels below match what you see on screen.
+The app follows your system language automatically (Chinese or English). To pick manually, open **Settings** (gear icon) and set **Language** to **English**, **中文**, or **Auto (system)**. The labels below show the English interface.
 
 ### 1. Add your projects
 
@@ -82,13 +83,15 @@ Good to know:
 
 ### 4. Settings (gear icon)
 
-Click the **gear icon** (**Settings**) at the top-right to change how often EnvSwitch checks WSL folders for changes (**WSL auto-check interval (ms)**). The default `10000` (10 seconds) works well for most people — lower means checking more often, higher means checking less often. Click **Save** when done.
+Click the **gear icon** (**Settings**) at the top-right. In Settings you can switch the **Language** (Auto / English / 中文) and the **Appearance** theme (Auto / Light / Dark, following your system appearance by default). Changes preview right away; **Cancel** keeps your previous choice and **Save** remembers them. You can also change how often EnvSwitch checks WSL folders for changes (**WSL auto-check interval (ms)**). The default `10000` (10 seconds) works well for most people — lower means checking more often, higher means checking less often. Click **Save** when done.
 
 ### 5. Update to a newer version
 
-1. Click the **circle-with-up-arrow icon** (**Check for updates**) at the top-right.
-2. If a new version is available, click **Download & Update** and wait for the download to finish.
+1. Click the **gear icon** (**Settings**) at the top-right and find **Software Update** near the bottom (when an update is available or downloaded, a small red **!** badge appears on the gear icon to remind you).
+2. Click **Check for updates** inside Settings. If a new version is available, click **Download & Update** and wait for the progress bar.
 3. Click **Restart & Update**. EnvSwitch closes, installs the update, and opens again.
+
+By default EnvSwitch also quietly checks for updates once when it starts (turn this off with **Check for updates on launch** in Settings). When a new version is found in the background, only the **!** badge on the gear icon lights up — no pop-ups interrupt your work.
 
 Notes for different systems:
 - On **Linux `.deb`** installs, your computer may ask for your password to allow the update.

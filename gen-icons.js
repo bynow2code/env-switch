@@ -36,6 +36,9 @@ async function main() {
 
   fs.writeFileSync(path.join(outDir, 'icon.png'), await renderPngBuffer(1024))
 
+  // 运行时窗口图标（window.ts 读取 out/renderer/logo-win.png）与打包图标保持同步
+  fs.writeFileSync(path.join(svgDir, 'logo-win.png'), await renderPngBuffer(256))
+
   if (!fs.existsSync(macSvgPath)) {
     throw new Error('找不到 macOS 图标源文件: ' + macSvgPath)
   }

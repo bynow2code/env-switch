@@ -9,6 +9,7 @@ import type { IpcMain, App, shell as Shell } from 'electron'
 import type { Logger } from '../logger'
 import { IPC_CHANNELS } from '../../shared/types'
 import type { Progress, UpdateEvent } from './progress'
+import { t, type AppLanguage } from '../../shared/i18n'
 import { withTimeout } from './net'
 import { resolveSystemdRunPath, planRelaunch } from './linuxRelaunch'
 
@@ -23,6 +24,7 @@ export interface UpdaterCommonDeps {
   send: (e: UpdateEvent) => void
   progress: Progress
   shell: typeof Shell
+  getLang?: () => AppLanguage
 }
 
 /** 把新版本拉起来：systemd-run 请求必须同步发出（execFileSync），
@@ -86,7 +88,7 @@ export function registerWinLinuxUpdater(deps: UpdaterCommonDeps & { isAppImage?:
     if (!progress.claim('check')) { log('[UPDATE] checkForUpdates 忽略 - 正在检查中'); return }
     log('[UPDATE] 开始 checkForUpdates() …（最多等待 20s）')
     try {
-      await withTimeout(autoUpdater.checkForUpdates(), 20000, 'Update check timed out (GitHub may be unreachable; check network or proxy)')
+      await withTimeout(autoUpdater.checkForUpdates(), 20000, t(deps.getLang ? deps.getLang() : 'en', 'updateCheckTimeout'))
     } catch (e) {
       log(`[UPDATE] checkForUpdates 失败/超时: ${e instanceof Error ? e.message : String(e)}`)
       send({ type: 'error', message: e instanceof Error ? e.message : String(e) })

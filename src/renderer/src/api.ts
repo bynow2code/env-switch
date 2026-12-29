@@ -1,4 +1,6 @@
 import type { UpdateEvent } from '../../shared/types'
+import type { LanguageSetting } from '../../shared/i18n'
+import type { ThemeSetting } from '../../shared/types'
 
 const api = window.api
 
@@ -8,12 +10,14 @@ export const projectsApi = {
   create: (dir: string) => api.projects.create(dir),
   remove: (id: string) => api.projects.remove(id),
   reorder: (ids: string[]) => api.projects.reorder(ids),
-  switch: (id: string, envFileName: string) => api.projects.switch(id, envFileName)
+  switch: (id: string, envFileName: string) => api.projects.switch(id, envFileName),
+  viewFile: (id: string, fileName: string) => api.projects.viewFile(id, fileName),
+  saveFile: (id: string, fileName: string, content: string) => api.projects.saveFile(id, fileName, content)
 }
 
 export const settingsApi = {
   get: () => api.settings.get(),
-  set: (v: number) => api.settings.set(v)
+  set: (s: { wslPollInterval?: number; language?: LanguageSetting; autoCheckUpdates?: boolean; theme?: ThemeSetting }) => api.settings.set(s)
 }
 
 export const appApi = {

@@ -15,13 +15,29 @@ export interface ProjectView {
   activeEnvFile: string
 }
 
+import type { LanguageSetting } from './i18n'
+
+export interface EnvFileView {
+  fileName: string
+  content: string
+  currentContent: string
+}
+
+export type ThemeSetting = 'auto' | 'light' | 'dark'
+
 export interface Settings {
   wslPollInterval: number
+  language: LanguageSetting
+  autoCheckUpdates: boolean
+  theme: ThemeSetting
 }
 
 export interface AppData {
   projects: Project[]
   wslPollInterval?: number
+  language?: LanguageSetting
+  autoCheckUpdates?: boolean
+  theme?: ThemeSetting
 }
 
 export interface AppInfo {
@@ -30,6 +46,7 @@ export interface AppInfo {
   dataFilePath: string
   logFilePath: string
   repoUrl: string
+  locale: string
 }
 
 export type UpdateEvent =
@@ -47,6 +64,8 @@ export const IPC_CHANNELS = {
   PROJECT_DELETE: 'project:delete',
   PROJECT_REORDER: 'project:reorder',
   PROJECT_SWITCH: 'project:switch',
+  PROJECT_VIEW_FILE: 'project:view-file',
+  PROJECT_SAVE_FILE: 'project:save-file',
   SETTINGS_GET: 'settings:get',
   SETTINGS_SET: 'settings:set',
   APP_GET_INFO: 'app:get-info',

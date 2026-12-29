@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   projectsReorder: vi.fn(), projectsSwitch: vi.fn(), settingsGet: vi.fn(), settingsSet: vi.fn(),
   appGetInfo: vi.fn(), appSelectFolder: vi.fn(), appOpenExternal: vi.fn(),
   updateCheck: vi.fn(), updateDownload: vi.fn(), updateStart: vi.fn(),
-  onEvent: vi.fn(), onChanged: vi.fn(), onChecking: vi.fn(), onChecked: vi.fn()
+  onEvent: vi.fn(), onChanged: vi.fn(), onChecking: vi.fn(), onChecked: vi.fn(), projectsViewFile: vi.fn(), projectsSaveFile: vi.fn()
 }))
 
 function makeProject(id: string, name: string) {
@@ -24,7 +24,13 @@ function installApi(projects: any[] = []) {
   mocks.projectsRemove.mockResolvedValue({ success: true })
   mocks.projectsReorder.mockResolvedValue({ success: true })
   mocks.projectsSwitch.mockImplementation(async () => makeProject('1', 'demo'))
-  mocks.settingsGet.mockResolvedValue({ wslPollInterval: 10000 })
+  mocks.projectsSaveFile.mockResolvedValue({ success: true })
+  mocks.projectsViewFile.mockResolvedValue({
+    fileName: '.env.prod',
+    content: 'APP_NAME=demo\nAPP_ENV=prod\nEXTRA=1\n',
+    currentContent: 'APP_NAME=demo\nAPP_ENV=dev\n'
+  })
+  mocks.settingsGet.mockResolvedValue({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: false, theme: 'auto' })
   mocks.settingsSet.mockResolvedValue({ wslPollInterval: 5000 })
   mocks.appGetInfo.mockResolvedValue({
     version: '1.2.3', isDev: false, repoUrl: 'https://github.com/x',
@@ -43,7 +49,7 @@ function installApi(projects: any[] = []) {
     projects: {
       list: mocks.projectsList, get: mocks.projectsGet, create: mocks.projectsCreate,
       remove: mocks.projectsRemove, reorder: mocks.projectsReorder,
-      switch: mocks.projectsSwitch
+      switch: mocks.projectsSwitch, viewFile: mocks.projectsViewFile, saveFile: mocks.projectsSaveFile
     },
     settings: { get: mocks.settingsGet, set: mocks.settingsSet },
     app: { getInfo: mocks.appGetInfo, selectFolder: mocks.appSelectFolder, openExternal: mocks.appOpenExternal },
@@ -94,6 +100,72 @@ describe('App component', () => {
     await waitFor(() => expect(mocks.projectsSwitch).toHaveBeenCalledWith('1', '.env.prod'))
   })
 
+  it('opens PhpStorm-style side-by-side comparator with aligned rows and independent right save', async () => {
+    const C = await freshApp([makeProject('1', 'demo')])
+    const { container } = render(h(C))
+    await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
+    fireEvent.click(screen.getByLabelText('View config: .env.prod'))
+    await waitFor(() => expect(container.querySelectorAll('.compare-pane').length).toBe(2))
+
+    const panes = container.querySelectorAll('.compare-pane')
+    const leftRows = panes[0].querySelectorAll('.cmp-row')
+    const rightRows = panes[1].querySelectorAll('.cmp-row')
+    expect(leftRows.length).toBe(rightRows.length)
+    expect(leftRows.length).toBe(3)
+    expect(panes[0].querySelectorAll('.cmp-del').length).toBe(1)
+    expect(panes[0].querySelectorAll('.cmp-gap').length).toBe(1)
+    expect(panes[1].querySelectorAll('.cmp-add').length).toBe(2)
+
+    const leftSave = screen.getByRole('button', { name: 'Save .env' }) as HTMLButtonElement
+    const rightSave = screen.getByRole('button', { name: 'Save .env.prod' }) as HTMLButtonElement
+    expect(leftSave.disabled).toBe(true)
+    expect(rightSave.disabled).toBe(true)
+
+    const rightInput = Array.from(panes[1].querySelectorAll('input')).find(i => i.value === 'APP_ENV=prod') as HTMLInputElement
+    fireEvent.change(rightInput, { target: { value: 'APP_ENV=changed' } })
+    expect(rightSave.disabled).toBe(false)
+    expect(leftSave.disabled).toBe(true)
+    expect(mocks.projectsSaveFile).not.toHaveBeenCalled()
+
+    fireEvent.click(rightSave)
+    await waitFor(() => expect(mocks.projectsSaveFile).toHaveBeenCalledTimes(1))
+    expect(mocks.projectsSaveFile).toHaveBeenCalledWith('1', '.env.prod', expect.stringContaining('APP_ENV=changed'))
+    expect((mocks.projectsSaveFile.mock.calls[0][2] as string).includes('APP_ENV=dev')).toBe(false)
+    await waitFor(() => expect(screen.getByText('File saved')).toBeTruthy())
+  })
+
+  it('left side edits only save current .env and Enter inserts a new line', async () => {
+    const C = await freshApp([makeProject('1', 'demo')])
+    const { container } = render(h(C))
+    await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
+    fireEvent.click(screen.getByLabelText('View config: .env.prod'))
+    await waitFor(() => expect(container.querySelectorAll('.compare-pane').length).toBe(2))
+    const leftPane = container.querySelectorAll('.compare-pane')[0]
+    const firstInput = leftPane.querySelector('input') as HTMLInputElement
+    fireEvent.keyDown(firstInput, { key: 'Enter' })
+    await waitFor(() => expect(leftPane.querySelectorAll('.cmp-input').length).toBe(3))
+    const leftSave = screen.getByRole('button', { name: 'Save .env' }) as HTMLButtonElement
+    expect(leftSave.disabled).toBe(false)
+    fireEvent.click(leftSave)
+    await waitFor(() => expect(mocks.projectsSaveFile).toHaveBeenCalledTimes(1))
+    expect(mocks.projectsSaveFile.mock.calls[0][1]).toBe('.env')
+  })
+
+  it('pencil on Current bar opens comparator and preserves draft on failed save', async () => {
+    const C = await freshApp([makeProject('1', 'demo')])
+    const { container } = render(h(C))
+    await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
+    fireEvent.click(screen.getByLabelText('Edit current .env: demo'))
+    await waitFor(() => expect(container.querySelectorAll('.compare-pane').length).toBe(2))
+    const leftPane = container.querySelectorAll('.compare-pane')[0]
+    const input = Array.from(leftPane.querySelectorAll('input')).find(i => i.value === 'APP_ENV=dev') as HTMLInputElement
+    fireEvent.change(input, { target: { value: 'APP_ENV=custom' } })
+    mocks.projectsSaveFile.mockRejectedValueOnce(new Error('EACCES denied'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save .env' }))
+    await waitFor(() => expect(screen.getByText('EACCES denied')).toBeTruthy())
+    expect(input.value).toBe('APP_ENV=custom')
+  })
+
   it('opens add dialog, browses folder and creates a project', async () => {
     const C = await freshApp()
     render(h(C))
@@ -138,6 +210,8 @@ describe('App component', () => {
     mocks.projectsList.mockClear()
     fireEvent.click(screen.getByTitle('Refresh projects'))
     await waitFor(() => expect(mocks.projectsList).toHaveBeenCalled())
+    // Card refresh buttons stay disabled while global refresh is running; wait until re-enabled
+    await waitFor(() => expect((screen.getByTitle('Refresh project') as HTMLButtonElement).disabled).toBe(false))
     mocks.projectsGet.mockClear()
     fireEvent.click(screen.getByTitle('Refresh project'))
     await waitFor(() => expect(mocks.projectsGet).toHaveBeenCalledWith('1'))
@@ -156,8 +230,47 @@ describe('App component', () => {
     expect(screen.getByText('Interval must be an integer between 500 and 60000 ms.')).toBeTruthy()
     fireEvent.change(input, { target: { value: '5000' } })
     fireEvent.click(screen.getByText('Save'))
-    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith(5000))
+    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith(expect.objectContaining({ wslPollInterval: 5000 })))
     await waitFor(() => expect(screen.queryByRole('spinbutton')).toBeNull())
+  })
+
+  it('supports auto, Chinese and English switching in Settings with live preview and cancel', async () => {
+    const C = await freshApp()
+    mocks.settingsGet.mockResolvedValue({ wslPollInterval: 10000, language: 'auto' })
+    mocks.settingsSet.mockResolvedValue({ wslPollInterval: 10000, language: 'zh' })
+    render(h(C))
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
+    fireEvent.click(screen.getByTitle('Settings'))
+    const select = screen.getByRole('combobox') as HTMLSelectElement
+    expect(select.value).toBe('auto')
+
+    fireEvent.change(select, { target: { value: 'zh' } })
+    expect(screen.getByText('界面语言')).toBeTruthy()
+    expect(screen.getByText('保存')).toBeTruthy()
+
+    // Cancel reverts live preview back to saved language
+    fireEvent.click(screen.getByText('取消'))
+    expect(screen.queryByText('界面语言')).toBeNull()
+    expect(screen.getByTitle('Settings')).toBeTruthy()
+
+    // Re-open, pick Chinese, save -> persisted via settings:set and UI stays Chinese
+    fireEvent.click(screen.getByTitle('Settings'))
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'zh' } })
+    fireEvent.click(screen.getByText('保存'))
+    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith(expect.objectContaining({ wslPollInterval: 10000, language: 'zh' })))
+    await waitFor(() => expect(screen.queryByText('界面语言')).toBeNull())
+    expect(screen.getByTitle('添加项目')).toBeTruthy()
+  })
+
+  it('defaults to auto and follows system locale for Chinese users', async () => {
+    const C = await freshApp([])
+    mocks.appGetInfo.mockResolvedValue({
+      version: '1.2.3', isDev: false, locale: 'zh-CN', repoUrl: 'https://github.com/x'
+    })
+    mocks.settingsGet.mockResolvedValue({ wslPollInterval: 10000, language: 'auto' })
+    render(h(C))
+    await waitFor(() => expect(screen.getByText(/暂无项目/)).toBeTruthy())
+    expect(screen.getByTitle('设置')).toBeTruthy()
   })
 
   it('shows settings save failure from IPC', async () => {
@@ -185,16 +298,20 @@ describe('App component', () => {
     fireEvent.click(copies[0])
   })
 
-  it('drives the update modal state machine via events', async () => {
+  it('drives software updates inside Settings via events', async () => {
     const C = await freshApp()
     let eventCb: (e: any) => void = () => {}
     mocks.onEvent.mockImplementation((cb) => { eventCb = cb; return () => {} })
     render(h(C))
     await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
-    fireEvent.click(screen.getByTitle('Check for updates'))
-    await waitFor(() => expect(mocks.updateCheck).toHaveBeenCalled())
+    fireEvent.click(screen.getByTitle('Settings'))
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }))
+    await waitFor(() => expect(mocks.updateCheck).toHaveBeenCalledTimes(1))
+    expect(screen.getByText('Checking for updates…')).toBeTruthy()
+
     act(() => { eventCb({ type: 'available', version: '2.0.0', releaseNotes: '<p>new</p>' }) })
     expect(screen.getByText(/New version/)).toBeTruthy()
+    expect(screen.getByText('!')).toBeTruthy() // gear badge
     fireEvent.click(screen.getByText('Download & Update'))
     expect(mocks.updateDownload).toHaveBeenCalled()
     act(() => { eventCb({ type: 'downloading', progress: 40 }) })
@@ -204,32 +321,89 @@ describe('App component', () => {
     expect(mocks.updateStart).toHaveBeenCalled()
     act(() => { eventCb({ type: 'error', message: 'oops' }) })
     expect(screen.getByText('oops')).toBeTruthy()
-    act(() => { eventCb({ type: 'not-available' }) })
-    act(() => { eventCb({ type: 'checking' }) })
-    fireEvent.click(screen.getByText('Close'))
   })
 
-  it('shows standard download prompt for available updates (no dead manual/appimage branches)', async () => {
+  it('shows update badge on gear after auto-available event and opens Settings from it', async () => {
     const C = await freshApp()
     let eventCb: (e: any) => void = () => {}
     mocks.onEvent.mockImplementation((cb) => { eventCb = cb; return () => {} })
     render(h(C))
     await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
-    fireEvent.click(screen.getByTitle('Check for updates'))
-    act(() => { eventCb({ type: 'available', version: '2.0.0' }) })
-    expect(screen.getByText('Download and install this update?')).toBeTruthy()
+    act(() => { eventCb({ type: 'available', version: '2.1.0' }) })
+    fireEvent.click(screen.getByTitle('Update available, click to view'))
     expect(screen.getByText('Download & Update')).toBeTruthy()
-    fireEvent.click(screen.getByText('Later'))
     expect(screen.queryByText('Download and install this update?')).toBeNull()
   })
 
-  it('handles check error from rejected IPC', async () => {
+  it('handles manual update check error from rejected IPC inside Settings', async () => {
     const C = await freshApp()
-    mocks.updateCheck.mockRejectedValue(new Error('dev'))
     render(h(C))
     await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
-    fireEvent.click(screen.getByTitle('Check for updates'))
+    mocks.updateCheck.mockRejectedValue(new Error('dev'))
+    fireEvent.click(screen.getByTitle('Settings'))
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }))
     await waitFor(() => expect(screen.getByText('dev')).toBeTruthy())
+  })
+
+  it('startup silently checks for updates only when enabled and packaged', async () => {
+    const C = await freshApp()
+    mocks.settingsGet.mockResolvedValue({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: true, theme: 'auto' })
+    mocks.appGetInfo.mockResolvedValue({ version: '1.0.0', isDev: false, locale: 'en-US' })
+    const { unmount } = render(h(C))
+    await waitFor(() => expect(mocks.updateCheck).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText('Software Update')).toBeNull() // never auto-opens Settings
+    unmount()
+
+    mocks.updateCheck.mockClear()
+    mocks.settingsGet.mockResolvedValue({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: false, theme: 'auto' })
+    render(h(C))
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
+    expect(mocks.updateCheck).not.toHaveBeenCalled()
+  })
+
+  it('manual refresh shows confirmation toast and error toast on failure', async () => {
+    const C = await freshApp([makeProject('1', 'demo')])
+    render(h(C))
+    await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
+    fireEvent.click(screen.getByTitle('Refresh projects'))
+    expect(await screen.findByText('Refreshed — all projects are up to date.')).toBeTruthy()
+
+    mocks.projectsList.mockRejectedValueOnce(new Error('offline'))
+    fireEvent.click(screen.getByTitle('Refresh projects'))
+    expect(await screen.findByText('Refresh failed. Please try again.')).toBeTruthy()
+  })
+
+  it('theme defaults to auto (light/dark), previews in Settings and persists on Save', async () => {
+    const C = await freshApp()
+    render(h(C))
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
+    expect(document.documentElement.dataset.theme).toBe('light')
+
+    fireEvent.click(screen.getByTitle('Settings'))
+    fireEvent.click(screen.getByText('Dark'))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    fireEvent.click(screen.getByText('Cancel'))
+    expect(document.documentElement.dataset.theme).toBe('light')
+
+    fireEvent.click(screen.getByTitle('Settings'))
+    fireEvent.click(screen.getByText('Dark'))
+    fireEvent.click(screen.getByText('Save'))
+    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith(expect.objectContaining({ theme: 'dark' })))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+
+  it('autoCheckUpdates toggle in Settings is persisted on Save', async () => {
+    const C = await freshApp()
+    mocks.settingsGet.mockResolvedValue({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: true, theme: 'auto' })
+    render(h(C))
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
+    fireEvent.click(screen.getByTitle('Settings'))
+    const cb = screen.getByRole('checkbox') as HTMLInputElement
+    expect(cb.checked).toBe(true)
+    fireEvent.click(cb)
+    expect(cb.checked).toBe(false)
+    fireEvent.click(screen.getByText('Save'))
+    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith(expect.objectContaining({ autoCheckUpdates: false })))
   })
 
   it('handles env-changed / checking / checked events', async () => {

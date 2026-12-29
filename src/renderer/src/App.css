@@ -1,426 +1,302 @@
+/* EnvSwitch — Apple Human Interface Guidelines inspired design system (light & dark) */
+
+:root {
+  --bg: #f5f5f7;
+  --tok-comment: #8c959f;
+  --tok-key: #0550ae;
+  --tok-value: #1a7f37;
+  --tok-export: #8250df;
+  --tok-op: #9ca3af;
+  --tok-plain: #6e6e73;
+  --toast-bg: rgba(255, 255, 255, 0.95);
+  --header-bg: rgba(245, 245, 247, 0.80);
+  --card: #ffffff;
+  --text: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --text-tertiary: #86868b;
+  --icon: #3a3a3c;
+  --separator: rgba(0, 0, 0, 0.08);
+  --hairline: rgba(0, 0, 0, 0.05);
+  --fill: rgba(118, 118, 128, 0.08);
+  --fill-hover: rgba(118, 118, 128, 0.14);
+  --row-bg: rgba(118, 118, 128, 0.06);
+  --row-hover: rgba(118, 118, 128, 0.11);
+  --input-bg: #ffffff;
+  --input-border: rgba(0, 0, 0, 0.14);
+  --accent: #007aff;
+  --accent-hover: #0071eb;
+  --accent-hover-tint: rgba(0, 122, 255, 0.14);
+  --blue-tint: rgba(0, 122, 255, 0.11);
+  --blue-text: #0066d6;
+  --green: #34c759;
+  --green-tint: rgba(52, 199, 89, 0.13);
+  --green-tint-hover: rgba(52, 199, 89, 0.20);
+  --green-text: #1f8a3b;
+  --green-ring: rgba(52, 199, 89, 0.36);
+  --red: #ff3b30;
+  --red-tint: rgba(255, 59, 48, 0.11);
+  --red-tint-hover: rgba(255, 59, 48, 0.18);
+  --red-soft-text: #d70015;
+  --overlay: rgba(0, 0, 0, 0.24);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 4px 16px rgba(0, 0, 0, 0.04);
+  --card-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.06), 0 12px 28px rgba(0, 0, 0, 0.07);
+  --dialog-shadow: 0 28px 80px rgba(0, 0, 0, 0.26), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  --seg-bg: rgba(118, 118, 128, 0.12);
+  --seg-active-bg: #ffffff;
+  --seg-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0.5px 1px rgba(0, 0, 0, 0.08);
+  --code-bg: #f9fafb;
+  --diff-add-bg: rgba(52, 199, 89, 0.14);
+  --diff-add-text: #166534;
+  --diff-del-bg: rgba(255, 59, 48, 0.12);
+  --diff-del-text: #b91c1c;
+  --diff-same-text: #6e6e73;
+}
+
+:root[data-theme="dark"] {
+  --bg: #1e1e20;
+  --tok-comment: #8b949e;
+  --tok-key: #79c0ff;
+  --tok-value: #7ee787;
+  --tok-export: #d2a8ff;
+  --tok-op: #8b949e;
+  --tok-plain: #a1a1a6;
+  --toast-bg: rgba(44, 44, 46, 0.95);
+    --header-bg: rgba(30, 30, 32, 0.78);
+    --card: #2c2c2e;
+    --text: #f5f5f7;
+    --text-secondary: #a1a1a6;
+    --text-tertiary: #86868b;
+    --icon: #e5e5e7;
+    --separator: rgba(255, 255, 255, 0.10);
+    --hairline: rgba(255, 255, 255, 0.08);
+    --fill: rgba(118, 118, 128, 0.18);
+    --fill-hover: rgba(118, 118, 128, 0.26);
+    --row-bg: rgba(118, 118, 128, 0.14);
+    --row-hover: rgba(118, 118, 128, 0.22);
+    --input-bg: rgba(118, 118, 128, 0.14);
+    --input-border: rgba(255, 255, 255, 0.16);
+    --accent: #0a84ff;
+    --accent-hover: #3397ff;
+    --accent-hover-tint: rgba(10, 132, 255, 0.20);
+    --blue-tint: rgba(10, 132, 255, 0.18);
+    --blue-text: #5eb0ff;
+    --green-tint: rgba(52, 199, 89, 0.17);
+    --green-tint-hover: rgba(52, 199, 89, 0.24);
+    --green-text: #5be47f;
+    --green-ring: rgba(52, 199, 89, 0.40);
+    --red-tint: rgba(255, 69, 58, 0.18);
+    --red-tint-hover: rgba(255, 69, 58, 0.26);
+    --red-soft-text: #ff6961;
+    --overlay: rgba(0, 0, 0, 0.50);
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.20), 0 6px 20px rgba(0, 0, 0, 0.16);
+    --card-shadow-hover: 0 4px 14px rgba(0, 0, 0, 0.26), 0 14px 32px rgba(0, 0, 0, 0.22);
+    --seg-bg: rgba(118, 118, 128, 0.24);
+    --seg-active-bg: #48484a;
+    --seg-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    --code-bg: rgba(118, 118, 128, 0.12);
+    --diff-add-bg: rgba(52, 199, 89, 0.18);
+    --diff-add-text: #6ee7a0;
+    --diff-del-bg: rgba(255, 69, 58, 0.18);
+    --diff-del-text: #ff8a80;
+  --diff-same-text: #a1a1a6;
+}
+
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  background: #f8fafc;
-  color: #1a1a2e;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'PingFang SC', 'Helvetica Neue', 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
   min-height: 100vh;
 }
 
+button, input, select {
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3.5px rgba(0, 122, 255, 0.28);
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.32);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 128, 0.55);
+}
+
+/* App shell & frosted macOS toolbar */
 .app {
-  /* 铺满整个窗口，不再居中留白（之前 max-width:900px + margin:0 auto 会在宽屏两侧留大量空白） */
   width: 100%;
   min-height: 100vh;
-  margin: 0;
-  padding: 10px 16px 24px;
-  box-sizing: border-box;
+  padding: 0 26px 30px;
 }
 
-/* Header */
 .app-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
-  justify-content: flex-end;            /* 只剩操作按钮组，贴右对齐（GitHub/VS Code 等工具栏惯例） */
-  gap: 10px;
-  margin-bottom: 14px;                  /* 与下方内容稍多呼吸 */
-  padding-bottom: 10px;
-  border-bottom: 1px solid #f1f5f9;     /* 弱化分隔线（去掉 logo 后不再需要 2px 强调） */
+  justify-content: space-between;
+  margin: 0 -26px 20px;
+  padding: 12px 26px;
+  background: var(--header-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 0.5px solid var(--separator);
 }
 
-/* 左侧 logo + 副标题已删除（与右下操作按钮组视觉重量严重失衡），只剩右组按钮 */
+.app.is-mac .app-header {
+  padding-left: 84px;
+  -webkit-app-region: drag;
+}
+
+.app-header button {
+  -webkit-app-region: no-drag;
+}
+
+.app-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  user-select: none;
+}
+
+.brand-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: block;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.10);
+}
+
+.brand-name {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
 .app-header-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
-/* 头部按钮统一规范：相同高度、相同圆角、相同字号字重、相同颜色，
-   仅在「填充/描边/纯图标」上做层级区分，强化一组按钮的视觉统一 */
-.btn-icon {
-  height: 36px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.18s, color 0.18s, border-color 0.18s, transform 0.06s;
-  font-family: inherit;
-  line-height: 1;
-}
-
-.btn-icon:active {
-  transform: translateY(1px);
-}
-
-.btn-icon:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-
-/* 关于：纯图标方按钮，与右两个按钮同高 36px、同色、同圆角，对齐视觉语言 */
 .btn-icon {
   position: relative;
-  width: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #fff;
-  color: #4f46e5;
-  border: 1.5px solid #4f46e5;
-}
-.btn-icon:hover:not(:disabled) {
-  background: #4f46e5;
-  color: #fff;
-}
-.btn-icon svg {
-  display: block;
+  border: none;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--icon);
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.1s ease;
 }
 
-/* 有可用更新时的小红点提示 */
+.btn-icon:hover:not(:disabled) {
+  background: var(--fill-hover);
+  color: var(--accent);
+}
+
+.btn-icon:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.btn-icon:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.app-header-right .btn-icon:first-child {
+  background: var(--blue-tint);
+  color: var(--accent);
+}
+.app-header-right .btn-icon:first-child:hover:not(:disabled) {
+  background: var(--accent-hover-tint);
+}
+
 .update-badge {
   position: absolute;
-  top: -5px;
-  right: -5px;
+  top: -4px;
+  right: -4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
-  background: #ef4444;
+  width: 15px;
+  height: 15px;
+  background: var(--red);
   color: #fff;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   line-height: 1;
-  border: 2px solid #fff;
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
-/* Update modal */
-.update-dialog {
-  /* 从 440px 调到 520px：原尺寸在 dev 模式错误提示文本（"Running in dev mode. Auto-update
-     only works in packaged builds." ≈63 字符）下需 2 行才放得下，截图里明显偏挤。
-     520px 比 App Info 弹窗的 580px 略小（更新内容通常更短，无需同样宽），但保留对话节奏。 */
-  width: 520px;
-}
-
-.update-body {
-  min-height: 60px;
-  font-size: 14px;
-  color: #374151;
-  line-height: 1.6;
-}
-
-.update-body strong {
-  color: #1a1a2e;
-}
-
-.update-hint {
-  margin-top: 8px;
-  color: #6b7280;
-  font-size: 13px;
-}
-
-.update-notes {
-  max-height: 180px;
-  overflow: auto;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
-  padding: 10px 12px;
-  margin: 8px 0;
-  font-size: 13px;
-  word-break: break-word;
-  /* 渲染的是 GitHub release notes 的 HTML，p/ul/li/a/strong 等要按正文样式排版，不要用等宽字体 */
-  line-height: 1.55;
-}
-
-/* release notes 内联 HTML 元素的样式（GitHub 风格：p/ul/li/a/strong/h1-h6/code 等） */
-.update-notes p {
-  margin: 0 0 6px 0;
-}
-.update-notes p:last-child {
-  margin-bottom: 0;
-}
-.update-notes ul,
-.update-notes ol {
-  margin: 0 0 6px 0;
-  padding-left: 20px;
-}
-.update-notes li {
-  margin: 2px 0;
-}
-.update-notes strong {
-  color: #1a1a2e;
-  font-weight: 600;
-}
-.update-notes a {
-  color: #4f46e5;
-  text-decoration: none;
-}
-.update-notes a:hover {
-  text-decoration: underline;
-}
-.update-notes h1,
-.update-notes h2,
-.update-notes h3,
-.update-notes h4,
-.update-notes h5,
-.update-notes h6 {
-  margin: 8px 0 4px 0;
-  font-size: 14px;
-  font-weight: 700;
-  color: #1a1a2e;
-}
-.update-notes h1 { font-size: 16px; }
-.update-notes code {
-  background: #e5e7eb;
-  border-radius: 3px;
-  padding: 1px 4px;
-  font-family: 'Consolas', 'Monaco', monospace;
-  font-size: 12px;
-}
-
-.update-error-text {
-  color: #ef4444;
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-
-.update-progress-bar {
-  width: 100%;
-  height: 10px;
-  background: #e5e7eb;
-  border-radius: 6px;
-  overflow: hidden;
-  margin-top: 10px;
-}
-
-.update-progress-fill {
-  height: 100%;
-  background: #4f46e5;
-  border-radius: 6px;
-  transition: width 0.2s ease;
-}
-
-/* Loading */
-.loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100vh;
-  font-size: 16px;
-  color: #6b7280;
-}
-
-/* Empty State */
-.empty-state {
-  text-align: center;
-  padding: 80px 20px;
-  color: #9ca3af;
-  font-size: 15px;
-}
-
-/* Dialog */
-.dialog-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-  backdrop-filter: blur(2px);
-}
-
-.dialog {
-  background: #fff;
-  border-radius: 14px;
-  padding: 28px 30px;
-  width: 460px;
-  max-width: 90vw;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
-}
-
-.dialog h2 {
-  font-size: 18px;
-  margin-bottom: 20px;
-  color: #1a1a2e;
-}
-
-.form-group {
-  margin-bottom: 16px;
-}
-
-.form-group label {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-  color: #374151;
-  margin-bottom: 6px;
-}
-
-.form-group input {
-  width: 100%;
-  padding: 10px 14px;
-  border: 1.5px solid #d1d5db;
-  border-radius: 8px;
-  font-size: 14px;
-  outline: none;
-  transition: border-color 0.2s;
-}
-
-.form-group input:focus {
-  border-color: #4f46e5;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
-}
-
-/* 路径输入框 + 浏览按钮 横向排列 */
-.path-input-row {
-  display: flex;
-  gap: 8px;
-}
-
-.path-input-row input {
-  flex: 1;
-  min-width: 0; /* 防止长路径把按钮挤掉 */
-}
-
-.btn-browse {
-  flex-shrink: 0;
-  padding: 8px 14px;
-  background: #fff;
-  color: #4f46e5;
-  border: 1px solid #4f46e5;
-  border-radius: 8px;
-  font-size: 14px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.2s, color 0.2s;
-}
-
-.btn-browse:hover {
-  background: #4f46e5;
-  color: #fff;
-}
-
-.error-msg {
-  color: #ef4444;
-  font-size: 13px;
-  margin-bottom: 12px;
-}
-
-.confirm-text {
-  font-size: 14px;
-  line-height: 1.6;
-  color: #374151;
-  margin-bottom: 20px;
-}
-
-.confirm-text strong {
-  color: #1a1a2e;
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 6px;
-}
-
-.btn-cancel {
-  padding: 8px 18px;
-  background: #f3f4f6;
-  color: #374151;
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.btn-cancel:hover {
-  background: #e5e7eb;
-}
-
-.btn-confirm {
-  padding: 8px 18px;
-  background: #4f46e5;
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.btn-confirm:hover {
-  background: #4338ca;
-}
-
-/* 危险操作按钮（删除确认弹窗），尺寸/圆角与 .btn-cancel/.btn-confirm 对齐，仅换红色 */
-.btn-danger {
-  padding: 8px 18px;
-  background: #ef4444;
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.btn-danger:hover {
-  background: #dc2626;
-}
-
-/* Project List —— 用 CSS Grid 做卡片网格（替代原先的 flex + calc 方案）。
-   为什么不用 flex：原先 `flex: 1 1 calc(33.333% - 8px)` 经 esbuild 压缩会把 `1 1`
-   整个吞掉，变成非法的 `flex: calc(...)`，浏览器忽略整条声明 → 卡片宽度约束失效、
-   被撑得超高/超宽。Grid 的 minmax() 不涉及 flex 简写，压缩器不会破坏它，宽度稳定。
-   align-items: start 让卡片按各自内容高度顶部对齐，不再 stretch 产生空白。 */
+/* Project grid */
 .project-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 16px;
   align-items: start;
 }
 
-/* Project Card —— 纵向 flex 容器，宽度交给外层 grid 列控制。
-   不再写任何 flex-grow / calc 宽度：彻底规避 esbuild 压缩 flex 简写的 bug。
-   min-width: 0 关键：允许内部超长文件名 / 超长 env 值收缩换行，而不是把卡片撑破 grid 列宽。 */
 .project-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
-  background: #fff;
-  border-radius: 8px;
-  padding: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
-  border: 1px solid #e5e7eb;
-  transition: box-shadow 0.2s;
-  cursor: default;
+  background: var(--card);
+  border-radius: 14px;
+  padding: 16px;
+  border: 0.5px solid var(--hairline);
+  box-shadow: var(--card-shadow);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .project-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow-hover);
 }
 
 .project-card.dragging {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.20);
+  border-radius: 14px;
 }
 
 .project-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 6px;
+  gap: 8px;
 }
 
 .project-info {
@@ -429,195 +305,152 @@ body {
 }
 
 .project-name {
-  font-size: 14px;
-  font-weight: 700;
-  color: #1a1a2e;
-  margin-bottom: 2px;
-  /* 超长项目名单行截断（…），不撑宽卡片 */
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* 项目路径按钮：默认不裸显示完整路径（长 WSL 路径暴露目录结构且撑高卡片）。
-   仅显示一个低调的 📁 入口，hover 显示完整路径（title），点击复制到剪贴板。 */
-/* 项目路径按钮：移到删除按钮左侧，与拖动/删除按钮同属一组小操作按钮，
-   因此尺寸、圆角、边框、交互风格完全对齐（见 .btn-delete / .btn-drag）。 */
-.project-dir-btn {
-  padding: 3px 8px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #6b7280;
-  background: transparent;
-  border: 1px solid #e5e7eb;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.2s;
-  flex-shrink: 0;
-}
-
-.project-dir-btn:hover {
-  color: #475569;
-  border-color: #cbd5e1;
-  background: #f8fafc;
-}
-
-.project-dir-btn:active {
-  background: #f1f5f9;
-}
-
-.btn-delete {
-  padding: 3px 8px;
-  background: transparent;
-  color: #6b7280;
-  border: 1px solid #e5e7eb;
-  border-radius: 4px;
-  font-size: 11px;
-  cursor: pointer;
-  transition: all 0.2s;
-  flex-shrink: 0;
-}
-
-.btn-delete:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-}
-
 .project-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   flex-shrink: 0;
-  margin-left: 8px;
+}
+
+.btn-drag,
+.btn-delete,
+.project-dir-btn,
+.card-refresh {
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  border: none;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.card-refresh {
+  width: 24px;
+  padding: 0;
+}
+
+.btn-drag:hover,
+.project-dir-btn:hover,
+.card-refresh:hover:not(:disabled) {
+  background: var(--fill);
+  color: var(--text);
 }
 
 .btn-drag {
-  padding: 3px 4px;
-  background: transparent;
-  color: #9ca3af;
-  border: 1px solid #e5e7eb;
-  border-radius: 4px;
-  font-size: 14px;
   cursor: grab;
-  line-height: 1;
-  transition: all 0.2s;
-  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--text-tertiary);
   user-select: none;
 }
-
-.btn-drag:hover {
-  color: #4f46e5;
-  border-color: #4f46e5;
-  background: #eef2ff;
-}
-
 .btn-drag:active {
   cursor: grabbing;
 }
 
-/* Current Env —— 重新设计：CSS Grid 双列对齐，彻底消除"没对齐"的视觉感
-   ─────────────────────────────────────────────────────────────────────
-   之前的 flex 嵌套（.env-current > .env-values > .env-item(key+value)）
-   在某些卡片宽度下会让徽标被拉伸成"窄高竖条"，且 label/value 对齐靠运气。
-   现改为：
-   - .env-current：白底浅边小卡片，纵向 flex 放标题 + 网格
-   - .env-values：grid-template-columns: max-content 1fr，左列自适应 label、右列占满
-   - .env-item：display: contents，让 key/value 直接成为网格子项，绕过 flex 嵌套拉伸
-   - label 改纯文字（去小灰底胶囊），视觉更轻盈；value 仍是浅灰胶囊徽标（视觉重点）
-   ───────────────────────────────────────────────────────────────────── */
+.btn-delete:hover {
+  background: var(--red-tint);
+  color: var(--red-soft-text);
+}
+
+.card-refresh:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.card-refresh.spinning svg {
+  animation: spin 0.85s linear infinite;
+}
+
+/* Current environment summary */
 .env-current {
-  background: #ffffff;
-  border: 1px solid #f3f4f6;
-  border-radius: 8px;
-  padding: 9px 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: 8px 14px;
+  padding: 9px 12px;
+  background: var(--fill);
+  border-radius: 10px;
   min-width: 0;
 }
 
-/* 单行 chip 布局：当前配置以「key 灰字 + value 徽标」成对流动，中间用 · 分隔 */
+.env-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  letter-spacing: 0.02em;
+}
+
 .env-pair {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .env-k {
   font-size: 11px;
-  font-weight: 700;                /* 与 .env-label 和 .env-badge 同字重，三者视觉节奏统一 */
-  color: #9ca3af;
-  /* 改用与 .env-label 一致的 sans-serif：原 monospace Consolas 的 Latin uppercase 视觉中心
-     与 Chinese 字符（全 em box）不同，会导致当前 vs APP_NAME baseline 错位（截图）。 */
-  letter-spacing: 0.4px;
-}
-
-/* 原 .env-sep（中间灰点 · 分隔）已删除：用户在截图里把"·"误以为是噪声/伪影，
-   视觉上反而让布局显得零碎。两个 env-pair 之间的 8px gap 已经足够分隔。 */
-
-.env-label {
-  /* "当前配置" / "环境配置切换" 等区块小标题 */
-  font-size: 11px;
-  font-weight: 700;
-  color: #9ca3af;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  margin: 0;
+  font-weight: 500;
+  color: var(--text-tertiary);
 }
 
 .env-value {
   min-width: 0;
   font-size: 13px;
   font-weight: 600;
-  color: #1a1a2e;
-  font-family: 'Consolas', 'Monaco', monospace;
-  /* 超长值（如完整路径）允许在网格单元内换行，不再撑宽卡片 */
-  overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .env-value em {
-  font-style: italic;
+  font-style: normal;
   font-weight: 400;
-  /* 未设置占位：比灰底深一档，保证可见但不抢眼 */
-  color: #9ca3af;
+  color: var(--text-tertiary);
 }
 
 .env-badge {
-  /* 基础徽标胶囊：APP_NAME / APP_ENV 的值都用它呈现，视觉统一 */
   display: inline-block;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: middle;
-  padding: 3px 10px;
-  border-radius: 12px;
+  padding: 2px 9px;
+  border-radius: 999px;
   font-size: 12px;
-  font-weight: 700;
-  background: #eef2ff;          /* 浅紫底（P2 视觉层次）：与全局主色紫蓝 #4f46e5 同色系，比中性灰 #f1f5f9 更有"这是带语义的徽标"的归属感 */
-  color: #4338ca;               /* 深紫蓝字，与浅紫底形成柔和对比，可读性优于原 #475569 */
+  font-weight: 500;
+  background: var(--blue-tint);
+  color: var(--blue-text);
 }
 
-/* 徽标语义色块（dev/prod/staging/test/local 等）已统一删除：
-   卡片内 APP_NAME 与 APP_ENV 两个徽标并排，需要视觉一致；
-   统一走 .env-badge 基础浅紫底（#eef2ff 底 / #4338ca 字），
-   避免因 env class 触发语义色导致两个徽标一灰一蓝、互不协调。
-   如未来需在别处独立展示环境徽标并希望区分语义色，可在此恢复并加注释。 */
-
-/* Env Files */
+/* Environment file rows */
 .env-files {
-  border-top: 1px solid #f3f4f6;
-  padding-top: 6px;
+  border-top: 0.5px solid var(--separator);
+  padding-top: 10px;
 }
 
 .env-file-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  /* 文件多时列表内部滚动，而不是把整张卡片无限撑高 */
-  max-height: 220px;
+  gap: 5px;
+  max-height: 232px;
   overflow-y: auto;
 }
 
@@ -626,58 +459,51 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 8px;
-  background: #f3f4f6;
-  border-radius: 4px;
-  transition: background 0.15s;
+  padding: 5px 9px;
+  background: var(--row-bg);
+  border-radius: 9px;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
 }
 
 .env-file-item:hover {
-  background: #e5e7eb;
+  background: var(--row-hover);
 }
 
-/* 当前在用配置的「选中」态：浅绿底 + 左侧绿条，明确指示正在使用哪条配置。
-   padding-left 由 8px 减为 5px，抵消左侧 3px 边框，保持文件名与未选中行对齐不抖动。 */
-.env-file-item.active {
-  background: #ecfdf5;
-  border-left: 3px solid #10b981;
-  padding-left: 5px;
-}
-
+.env-file-item.active,
 .env-file-item.active:hover {
-  background: #d1fae5;
+  background: var(--green-tint);
+  box-shadow: inset 0 0 0 1px var(--green-ring);
 }
 
-/* 选中行右侧操作区：容纳「使用中」胶囊 + 切换按钮，二者并排 */
+.env-file-name {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+  font-family: 'SF Mono', ui-monospace, 'Menlo', 'Consolas', monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .env-file-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
-/* 「使用中」标记：仅当某文件的实时内容命中、但不在选中范围内时显示（绿色胶囊），
-   用于提示"当前 .env 的实际内容其实来自这条配置"，而非替换切换按钮。 */
 .env-file-active-tag {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  padding: 2px 9px;
+  padding: 2px 8px;
   font-size: 11px;
   font-weight: 600;
-  color: #047857;
-  background: #d1fae5;
-  border: 1px solid #a7f3d0;
+  color: var(--green-text);
+  background: rgba(52, 199, 89, 0.15);
   border-radius: 999px;
   white-space: nowrap;
   cursor: default;
-}
-
-.env-file-name {
-  font-size: 12px;
-  font-weight: 500;
-  color: #374151;
-  font-family: 'Consolas', 'Monaco', monospace;
 }
 
 .btn-switch {
@@ -688,190 +514,649 @@ body {
   align-items: center;
   justify-content: center;
   padding: 0;
-  background: #4f46e5;
-  color: #fff;
+  background: var(--blue-tint);
+  color: var(--accent);
   border: none;
-  border-radius: 6px;
+  border-radius: 999px;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 
-/* 切换中：小圆点占位，避免箭头在加载态闪烁 */
-.btn-switch .switch-dots {
-  font-size: 16px;
-  line-height: 1;
+.btn-switch:hover:not(:disabled) {
+  background: var(--accent);
+  color: #ffffff;
 }
 
-.btn-switch:hover {
-  background: #4338ca;
+.btn-switch:active:not(:disabled) {
+  transform: scale(0.92);
 }
 
-.btn-switch:disabled {
-  background: #c7cbd1;
+.btn-switch:disabled,
+.btn-switch.switching {
+  background: var(--fill);
+  color: var(--text-tertiary);
   cursor: not-allowed;
 }
 
-.btn-switch.switching {
-  background: #c7cbd1;
+.btn-switch .switch-dots {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.btn-view-env {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.btn-view-env:hover {
+  background: var(--fill);
+  color: var(--accent);
 }
 
 .env-files-empty {
-  /* 空状态占位卡片：dashed 边框 + 浅灰底 + 中等灰字。
-     原样式 padding + 极浅灰字（#c4c4c4）+ border-top 在白底卡片上几乎完全隐形，
-     被误判为「区域没渲染 / 样式错乱」。升级为清晰占位卡后「暂无 .env.xxx 配置文件」
-     状态绝对可见，不会再与正常状态混淆。 */
-  margin-top: 8px;
-  padding: 14px;
+  margin-top: 4px;
+  padding: 16px 12px;
+  border: 1px dashed var(--separator);
+  border-radius: 10px;
   text-align: center;
-  color: #6b7280;
-  font-size: 13px;
-  background: #f9fafb;
-  border: 1px dashed #d1d5db;
-  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-tertiary);
 }
 
-/* ============================================================
-   App Info 关于弹窗（参考 easy-ops 的 App Info 实现）
-   ============================================================ */
-.info-dialog {
-  /* 调到 580px：原 440px 在 1200px 窗口里本身就偏小，且典型 Windows 路径
-     (C:\Users\xxx\AppData\Roaming\env-switch\data.json ≈ 49 字符) 在 440px 下
-     必须换行（截图）。580px ≈ 容下 60+ 字符路径不换行，仍比 1200 窗口宽度的一半小，
-     视觉上仍是"弹窗"而非"侧边栏"，左右两侧各保留 ~310px 留白。 */
-  width: 580px;
-}
-
-.info-body {
+/* Loading & empty states */
+.loading {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-bottom: 20px;
+  align-items: center;
+  justify-content: center;
+  height: 70vh;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.empty-state {
+  text-align: center;
+  padding: 90px 20px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  background: var(--card);
+  border: 0.5px dashed var(--separator);
+  border-radius: 16px;
+}
+
+/* Apple sheets / modals */
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--overlay);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.dialog {
+  width: 460px;
+  max-width: 92vw;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--card);
+  color: var(--text);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: var(--dialog-shadow);
+}
+
+.dialog h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-bottom: 18px;
+  color: var(--text);
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.form-group input:not([type="checkbox"]),
+.form-group select,
+.path-input-row input {
+  width: 100%;
+  height: 34px;
+  padding: 0 11px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-group input:not([type="checkbox"]):focus,
+.form-group select:focus,
+.path-input-row input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3.5px rgba(0, 122, 255, 0.22);
+}
+
+.form-group select {
+  cursor: pointer;
+}
+
+.path-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.path-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-browse {
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--blue-tint);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.btn-browse:hover {
+  background: var(--accent-hover-tint);
+}
+
+.settings-hint {
+  margin-top: 7px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-tertiary);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.btn-cancel,
+.btn-confirm,
+.btn-danger {
+  min-height: 32px;
+  padding: 7px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.08s ease, opacity 0.15s ease;
+}
+
+.btn-cancel:active,
+.btn-confirm:active,
+.btn-danger:active {
+  transform: scale(0.98);
+}
+
+.btn-cancel {
+  background: var(--fill);
+  color: var(--text);
+}
+.btn-cancel:hover:not(:disabled) {
+  background: var(--fill-hover);
+}
+
+.btn-confirm {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.12);
+}
+.btn-confirm:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.btn-danger {
+  background: var(--red);
+  color: #ffffff;
+}
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+.btn-cancel:disabled,
+.btn-confirm:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.confirm-text {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.error-msg {
+  margin: 4px 0 12px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: var(--red-tint);
+  color: var(--red-soft-text);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* Update dialog */
+.update-dialog {
+  width: 500px;
+}
+
+.update-body {
+  min-height: 60px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.update-body strong {
+  color: var(--text);
+}
+
+.update-hint {
+  margin-top: 10px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.update-notes {
+  max-height: 200px;
+  overflow: auto;
+  background: var(--code-bg);
+  border: 0.5px solid var(--separator);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+.update-notes p { margin: 0 0 6px; }
+.update-notes p:last-child { margin-bottom: 0; }
+.update-notes ul, .update-notes ol { margin: 0 0 6px; padding-left: 18px; }
+.update-notes li { margin: 2px 0; }
+.update-notes a { color: var(--accent); text-decoration: none; }
+.update-notes a:hover { text-decoration: underline; }
+.update-notes h1, .update-notes h2, .update-notes h3, .update-notes h4, .update-notes h5, .update-notes h6 {
+  margin: 8px 0 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.update-notes code {
+  background: var(--fill);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-family: 'SF Mono', Menlo, monospace;
+  font-size: 11.5px;
+}
+
+.update-error-text {
+  color: var(--red-soft-text);
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.update-progress-bar {
+  width: 100%;
+  height: 6px;
+  background: var(--fill);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 12px;
+}
+.update-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+/* App Info list */
+.info-body {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 0.5px solid var(--separator);
 }
 
 .info-row {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
-  text-align: left;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 14px;
+  border-bottom: 0.5px solid var(--separator);
+  font-size: 13px;
 }
-
-.info-row label {
-  font-size: 12px;
-  font-weight: 700;
-  color: #6b7280;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+.info-row:last-child {
+  border-bottom: none;
+}
+.info-row > label {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
 }
 
 .info-value {
-  font-size: 14px;
-  color: #1a1a2e;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  color: var(--text);
+  font-weight: 500;
+  text-align: right;
 }
 
-/* 路径型字段（Data File / Log File）胶囊容器 */
-.info-path {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
-  padding: 7px 10px;
-}
-
-.info-path-text {
-  flex: 1;
-  min-width: 0;
-  font-family: 'Consolas', 'Monaco', monospace;
-  font-size: 12px;
-  color: #374151;
-  /* 路径字符串很长时按字符自然换行（路径里含 \ 也能断），不要出现水平滚动 */
-  word-break: break-all;
-  overflow-wrap: anywhere;
-}
-
-/* Copy 按钮 */
-.btn-copy {
-  font-size: 11px;
-  padding: 3px 10px;
-  background: #fff;
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
-  cursor: pointer;
-  color: #374151;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: all 0.2s;
-}
-
-.btn-copy:hover {
-  border-color: #4f46e5;
-  color: #4f46e5;
-}
-
-/* GitHub 源码链接 */
 .info-link {
-  color: #4f46e5;
+  color: var(--accent);
   text-decoration: none;
-  font-weight: 600;
 }
-
 .info-link:hover {
   text-decoration: underline;
 }
 
-/* 卡片右上角「刷新此项目」按钮：尺寸 / 圆角 / 边框 / hover 完全对齐同组小操作按钮
-   （.btn-drag / .project-dir-btn / .btn-delete），放在路径按钮左侧。
-   检查中（全局刷新 / 单卡片刷新 / WSL 轮询）时旋转 refresh 图标表示进行中。 */
-.card-refresh {
-  padding: 3px 4px;
-  background: transparent;
-  color: #9ca3af;
-  border: 1px solid #e5e7eb;
-  border-radius: 4px;
-  font-size: 14px;
-  line-height: 1;
-  cursor: pointer;
+.info-path {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.info-path-text {
+  font-family: 'SF Mono', Menlo, monospace;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-copy {
   flex-shrink: 0;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--blue-tint);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.btn-copy:hover {
+  background: var(--accent-hover-tint);
+}
+
+/* Diff & formatted viewer modals */
+.diff-dialog {
+  width: 1000px;
+  max-width: 95vw;
+}
+
+/* macOS segmented control */
+.diff-tabs,
+.seg-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: 14px;
+  background: var(--seg-bg);
+  border-radius: 9px;
+}
+
+.seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 14px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.seg-btn:hover {
+  color: var(--text);
+}
+
+.seg-btn.active {
+  background: var(--seg-active-bg);
+  color: var(--text);
+  box-shadow: var(--seg-shadow);
+}
+
+.diff-summary {
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.diff-identical-text {
+  color: var(--green-text);
+  font-weight: 600;
+}
+
+.env-file-content {
+  max-height: 56vh;
+  overflow: auto;
+  background: var(--code-bg);
+  border: 0.5px solid var(--separator);
+  border-radius: 10px;
+  font-family: 'SF Mono', ui-monospace, 'Menlo', 'Consolas', monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.env-file-content {
+  margin: 0;
+  padding: 12px 14px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--text);
+}
+
+.diff-add {
+  background: var(--diff-add-bg);
+  color: var(--diff-add-text);
+}
+.diff-del {
+  background: var(--diff-del-bg);
+  color: var(--diff-del-text);
+}
+.diff-same {
+  color: var(--diff-same-text);
+}
+
+/* Edit current .env pencil button on card summary bar */
+.btn-edit-current {
+  margin-left: auto;
+  width: 24px;
+  height: 24px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.btn-edit-current:hover {
+  background: var(--blue-tint);
+  color: var(--accent);
 }
 
-.card-refresh:hover:not(:disabled) {
-  color: #4f46e5;
-  border-color: #4f46e5;
-  background: #eef2ff;
+/* PhpStorm-style side-by-side diff & edit */
+.compare-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
 }
 
-.card-refresh:disabled {
-  cursor: not-allowed;
-  opacity: 0.7;
+.compare-pane {
+  border: 0.5px solid var(--separator);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-/* 检查中：图标持续旋转（0.8s 一圈） */
-.card-refresh.spinning svg {
-  animation: spin 0.8s linear infinite;
+.compare-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 0.5px solid var(--separator);
+  background: var(--fill);
 }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
+.compare-pane-name {
+  font-family: 'SF Mono', Menlo, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
 }
 
-/* 设置弹窗：宽度对齐其它弹窗（460px，与「添加项目」一致） */
-.settings-dialog {
-  width: 460px;
+.compare-file-select {
+  max-width: 190px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12.5px;
+  font-family: 'SF Mono', Menlo, monospace;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: 7px;
 }
 
-/* 设置项下方的小字说明（英文，新功能 UI 约定） */
-.settings-hint {
-  margin-top: 8px;
-  color: #6b7280;
+.compare-pane-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.unsaved-dot {
+  color: var(--accent);
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1;
+}
+
+.small-btn {
+  min-height: 26px;
+  padding: 3px 12px;
+  font-size: 12px;
+}
+
+.compare-body {
+  height: 430px;
+  max-height: 58vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.cmp-row {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  min-height: 26px;
+}
+
+.cmp-lno {
+  width: 40px;
+  flex-shrink: 0;
+  text-align: right;
+  padding-right: 8px;
+  font-size: 11px;
+  font-family: 'SF Mono', Menlo, monospace;
+  color: var(--text-tertiary);
+  user-select: none;
+  border-right: 0.5px solid var(--separator);
+  margin-right: 0;
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.cmp-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 26px;
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-family: 'SF Mono', Menlo, monospace;
+  font-size: 12.5px;
+  padding: 0 10px;
+  color: var(--text);
+}
+
+.cmp-input:focus {
+  box-shadow: inset 0 0 0 1.5px var(--accent) !important;
+}
+
+.cmp-same .cmp-input {
+  color: var(--text);
+}
+
+.cmp-del {
+  background: var(--diff-del-bg);
+}
+.cmp-del .cmp-input {
+  color: var(--diff-del-text);
+}
+
+.cmp-add {
+  background: var(--diff-add-bg);
+}
+.cmp-add .cmp-input {
+  color: var(--diff-add-text);
+}
+
+.cmp-gap {
+  background: repeating-linear-gradient(45deg, var(--row-bg), var(--row-bg) 6px, transparent 6px, transparent 12px);
+  border-bottom: 0.5px solid var(--separator);
 }

@@ -17,7 +17,7 @@ import { registerIpc } from '../../src/main/ipc'
 
 describe('registerIpc', () => {
   const deps = {
-    ipcMain: {}, app: { getVersion: () => '9.9.9' }, dialog: {}, shell: {},
+    ipcMain: {}, app: { getVersion: () => '9.9.9', getLocale: () => 'en-US' }, dialog: {}, shell: {},
     log: vi.fn(), logErr: vi.fn(), getWindow: vi.fn(() => null),
     store: { load: () => ({ projects: [] }), save: vi.fn(), filePath: '/d.json' },
     projects: {}, watchers: { setup: vi.fn(), close: vi.fn() },

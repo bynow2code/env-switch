@@ -1,8 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { dialog } from 'electron'
+import { t, type AppLanguage } from '../shared/i18n'
 
-export function createLogger(logDir: string) {
+export function createLogger(logDir: string, getLang: () => AppLanguage = () => 'en') {
   const logFile = path.join(logDir, 'main.log')
 
   function fmt(args: unknown[]): string {
@@ -33,7 +34,7 @@ export function createLogger(logDir: string) {
 
   function showFatal(title: string, detail: string): void {
     logErr('FATAL', `${title}: ${detail}`)
-    try { dialog.showErrorBox(`EnvSwitch Error - ${title}`, detail) } catch { /* ignore */ }
+    try { dialog.showErrorBox(`${t(getLang(), 'appErrorTitle')} - ${title}`, detail) } catch { /* ignore */ }
   }
 
   function isUpdateRelatedError(reason: unknown): boolean {

@@ -40,6 +40,10 @@ describe('preload bridge', () => {
     expect(mocks.invoke).toHaveBeenLastCalledWith('project:reorder', ['1', '2'])
     await api.projects.switch('1', '.env.a')
     expect(mocks.invoke).toHaveBeenLastCalledWith('project:switch', { id: '1', envFileName: '.env.a' })
+    await api.projects.viewFile('1', '.env.a')
+    expect(mocks.invoke).toHaveBeenLastCalledWith('project:view-file', { id: '1', fileName: '.env.a' })
+    await api.projects.saveFile('1', '.env.a', 'X=1')
+    expect(mocks.invoke).toHaveBeenLastCalledWith('project:save-file', { id: '1', fileName: '.env.a', content: 'X=1' })
   })
 
   it('settings/app/update methods invoke the right channels', async () => {

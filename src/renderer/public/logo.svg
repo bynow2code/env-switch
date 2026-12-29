@@ -1,11 +1,44 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- 应用图标专用源：图形贴边填满整个画布（无透明边距）。
-       原因：favicon.svg 四周留了约 12% 透明边距（适合浏览器标签页），
-       但若直接拿它当 exe / 桌面快捷方式 / 任务栏图标，Windows 本身又在画布里给图标留了框架，
-       叠加后图标会"小一大圈"。Windows/macOS 标准应用图标（Chrome、VS Code、微信等）
-       都是图形贴边填满画布的，故此处圆角矩形贴边（rx 取约 22% 对应标准 app 圆角）。
-       网页 favicon 仍使用 favicon.svg（带边距版），二者各司其职。 -->
-  <rect x="0" y="0" width="256" height="256" rx="56" ry="56" fill="#1E1E2E"/>
-  <!-- Env 文字：与 favicon.svg 同字体栈、同字重 800、收紧字距；字号放大到 96 使其在贴边画布里更饱满居中 -->
-  <text x="128" y="162" font-family="-apple-system, 'SF Pro Display', 'Segoe UI', Inter, 'Helvetica Neue', Arial, sans-serif" font-size="96" font-weight="800" letter-spacing="-2" text-anchor="middle" fill="#FFFFFF">Env</text>
+  <!-- EnvSwitch 应用图标：深靛蓝柔光 squircle 底上，一张带 macOS 三色灯标题栏的 env 配置文件卡片微倾叠放，右下角配蓝色切换箭头徽章。纯矢量无字体依赖。 -->
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#3730A3"/><stop offset="1" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <radialGradient id="amb3" cx="0.5" cy="0.4" r="0.6">
+      <stop offset="0" stop-color="#818CF8" stop-opacity="0.35"/><stop offset="1" stop-color="#818CF8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="win3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EEF2FF"/>
+    </linearGradient>
+    <linearGradient id="hdr3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F1F5F9"/><stop offset="1" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <linearGradient id="badge3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#38A2FF"/><stop offset="1" stop-color="#0066E6"/>
+    </linearGradient>
+    <filter id="ws3" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="9" stdDeviation="8" flood-color="#0B0926" flood-opacity="0.38"/>
+    </filter>
+    <filter id="bs3" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#0B0926" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <path d="M 58.40 0.00 L 197.60 0.00 C 236.00 0.00 248.00 0.00 252.40 7.70 C 256.00 15.40 256.00 23.00 256.00 58.40 L 256.00 197.60 C 256.00 233.00 256.00 240.60 252.40 248.30 C 248.00 256.00 236.00 256.00 197.60 256.00 L 58.40 256.00 C 20.00 256.00 8.00 256.00 3.60 248.30 C 0.00 240.60 0.00 233.00 0.00 197.60 L 0.00 58.40 C 0.00 23.00 0.00 15.40 3.60 7.70 8.00 0.00 20.00 0.00 58.40 0.00 Z" fill="url(#bg3)"/>
+  <path d="M 58.40 0.00 L 197.60 0.00 C 236.00 0.00 248.00 0.00 252.40 7.70 C 256.00 15.40 256.00 23.00 256.00 58.40 L 256.00 197.60 C 256.00 233.00 256.00 240.60 252.40 248.30 C 248.00 256.00 236.00 256.00 197.60 256.00 L 58.40 256.00 C 20.00 256.00 8.00 256.00 3.60 248.30 C 0.00 240.60 0.00 233.00 0.00 197.60 L 0.00 58.40 C 0.00 23.00 0.00 15.40 3.60 7.70 8.00 0.00 20.00 0.00 58.40 0.00 Z" fill="url(#amb3)"/>
+  <!-- 微倾的 macOS 风格 .env 窗口卡片 + 右下角蓝色切换徽章 -->
+  <g filter="url(#ws3)" transform="rotate(-6 128 126)">
+    <rect x="42" y="56" width="170" height="134" rx="22" fill="url(#win3)"/>
+    <path d="M 42 80 C 42 65 52 56 64 56 H 190 C 202 56 212 65 212 80 V 88 H 42 Z" fill="url(#hdr3)"/>
+    <path d="M 42 88 H 212" stroke="#CBD5E1" stroke-width="1.5"/>
+    <circle cx="61" cy="72" r="5.2" fill="#FB7185"/>
+    <circle cx="78" cy="72" r="5.2" fill="#FBBF24"/>
+    <circle cx="95" cy="72" r="5.2" fill="#34D399"/>
+    <g transform="translate(61 111) scale(0.70)" fill="#1E293B"><path fill-rule="evenodd" d="M 30 0 C 12 0 0 14 0 33 C 0 53 12 68 32 68 C 45 68 54 62 60 53 L 46 46 C 43 51 39 53 33 53 C 25 53 19 48 18 40 L 63 40 C 63 36 64 33 64 31 C 64 13 51 0 30 0 Z M 18 29 C 19 19 25 15 32 15 C 40 15 46 20 46 29 Z"/><path d="M 74 4 H 88 V 13 C 92 6 99 1 107 1 C 120 1 127 10 127 24 V 67 H 113 V 27 C 113 19 109 15 103 15 C 95 15 88 21 88 30 V 67 H 74 Z"/><path d="M 135 4 L 149 4 L 161 50 L 173 4 L 187 4 L 168 67 H 154 Z"/></g>
+  </g>
+  <g filter="url(#bs3)">
+    <circle cx="202" cy="192" r="33" fill="url(#badge3)" stroke="#FFFFFF" stroke-width="4.5"/>
+    <g stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M 188 192 H 216"/><path d="M 207 183 L 218 192 L 207 201"/>
+    </g>
+  </g>
 </svg>

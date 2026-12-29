@@ -70,6 +70,12 @@ describe('logger', () => {
     expect(mocks.showErrorBox).toHaveBeenCalledWith('EnvSwitch Error - 标题', '详情')
   })
 
+  it('localizes error box prefix via getLang', () => {
+    const logger = createLogger(logDir, () => 'zh')
+    logger.showFatal('启动失败', '详情')
+    expect(mocks.showErrorBox).toHaveBeenCalledWith('EnvSwitch 错误 - 启动失败', '详情')
+  })
+
   it('showFatal tolerates dialog failure', () => {
     mocks.showErrorBox.mockImplementation(() => { throw new Error('no display') })
     const logger = createLogger(logDir)

@@ -38,7 +38,8 @@ const mockElectronApp: any = Object.assign(appEvents, {
   quit: mocks.quit,
   whenReady: mocks.whenReady,
   isPackaged: true,
-  getVersion: () => '1.0.0'
+  getVersion: () => '1.0.0',
+  getLocale: () => 'en-US'
 })
 
 vi.mock('electron', () => ({

@@ -8,6 +8,7 @@ import { createWatcherManager } from './services/watcher'
 import { registerIpc } from './ipc'
 import { createMainWindow } from './window'
 import { consumeMacUpdateError } from './updater/mac'
+import { isLanguageSetting, resolveLanguage, t, type LanguageSetting } from '../shared/i18n'
 
 if (!app.isPackaged) {
   // 开发模式隔离 userData（含单实例锁、data.json、日志），避免与正式版同时运行时互相覆盖
@@ -19,16 +20,10 @@ if (!app.isPackaged) {
 }
 
 const USER_DATA = app.getPath('userData')
-const logger = createLogger(path.join(USER_DATA, 'logs'))
+let languageSetting: LanguageSetting = 'auto'
+const getLang = () => resolveLanguage(languageSetting, app.getLocale())
+const logger = createLogger(path.join(USER_DATA, 'logs'), getLang)
 const { log, logErr, showFatal, isUpdateRelatedError } = logger
-
-process.on('uncaughtException', (err) => {
-  showFatal('Uncaught Exception', err.stack || String(err))
-})
-process.on('unhandledRejection', (reason) => {
-  if (isUpdateRelatedError(reason)) { logErr('UPDATE-REJECTION', reason); return }
-  showFatal('Unhandled Promise Rejection', reason instanceof Error ? reason.stack || reason.message : String(reason))
-})
 
 let mainWindow: BrowserWindow | null = null
 let wslPollInterval = 10000
@@ -36,11 +31,21 @@ let wslPollInterval = 10000
 const dataFilePath = path.join(USER_DATA, 'data', 'data.json')
 const store = createDataStore(dataFilePath)
 
+process.on('uncaughtException', (err) => {
+  showFatal(t(getLang(), 'fatalUncaught'), err.stack || String(err))
+})
+process.on('unhandledRejection', (reason) => {
+  if (isUpdateRelatedError(reason)) { logErr('UPDATE-REJECTION', reason); return }
+  showFatal(t(getLang(), 'fatalRejection'), reason instanceof Error ? reason.stack || reason.message : String(reason))
+})
+
 {
   const saved = store.load().wslPollInterval
   if (typeof saved === 'number' && saved >= 500 && saved <= 60000) {
     wslPollInterval = Math.floor(saved)
   }
+  const savedLang = store.load().language
+  if (isLanguageSetting(savedLang)) languageSetting = savedLang
 }
 
 const emit = (event: string, payload: unknown) => {
@@ -59,7 +64,8 @@ const projects = createProjectService({
   save: store.save,
   log,
   logErr,
-  emit
+  emit,
+  getLang
 })
 
 const watchers = createWatcherManager({
@@ -96,6 +102,9 @@ if (!gotLock) {
       watchers,
       getPollInterval: () => wslPollInterval,
       setPollInterval: (v) => { wslPollInterval = v },
+      getLanguageSetting: () => languageSetting,
+      setLanguageSetting: (l) => { languageSetting = l },
+      getLang,
       dataFilePath,
       logFilePath: logger.logFile
     })
@@ -122,7 +131,7 @@ if (!gotLock) {
         mainWindow.on('closed', () => { mainWindow = null })
       }
     })
-  }).catch((e) => showFatal('Failed to start', e instanceof Error ? e.stack || e.message : String(e)))
+  }).catch((e) => showFatal(t(getLang(), 'fatalStartup'), e instanceof Error ? e.stack || e.message : String(e)))
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()

@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { UpdateEvent } from '../shared/types'
+import type { LanguageSetting } from '../shared/i18n'
+import type { ThemeSetting } from '../shared/types'
 
 const api = {
   projects: {
@@ -8,11 +10,13 @@ const api = {
     create: (dir: string) => ipcRenderer.invoke('project:create', dir),
     remove: (id: string) => ipcRenderer.invoke('project:delete', id),
     reorder: (ids: string[]) => ipcRenderer.invoke('project:reorder', ids),
-    switch: (id: string, envFileName: string) => ipcRenderer.invoke('project:switch', { id, envFileName })
+    switch: (id: string, envFileName: string) => ipcRenderer.invoke('project:switch', { id, envFileName }),
+    viewFile: (id: string, fileName: string) => ipcRenderer.invoke('project:view-file', { id, fileName }),
+    saveFile: (id: string, fileName: string, content: string) => ipcRenderer.invoke('project:save-file', { id, fileName, content })
   },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
-    set: (wslPollInterval: number) => ipcRenderer.invoke('settings:set', wslPollInterval)
+    set: (s: { wslPollInterval?: number; language?: LanguageSetting; autoCheckUpdates?: boolean; theme?: ThemeSetting }) => ipcRenderer.invoke('settings:set', s)
   },
   app: {
     getInfo: () => ipcRenderer.invoke('app:get-info'),

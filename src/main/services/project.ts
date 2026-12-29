@@ -3,6 +3,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import type { Project, ProjectView, AppData } from '../../shared/types'
 import type { Logger } from '../logger'
+import { t, type AppLanguage } from '../../shared/i18n'
 import {
   parseWslPath,
   isWslPath,
@@ -20,6 +21,7 @@ export interface ProjectServiceDeps {
   log: Logger['log']
   logErr: Logger['logErr']
   emit: (event: string, payload: unknown) => void
+  getLang?: () => AppLanguage
 }
 
 export interface ProjectInfo {
@@ -46,9 +48,9 @@ function execText(cmd: string, args: string[]): Promise<string> {
 
 export function createProjectService(deps: ProjectServiceDeps): ProjectService {
   const { load, save, log, logErr } = deps
+  const lang = () => deps.getLang ? deps.getLang() : 'en'
 
   async function getProjectInfo(projectDir: string): Promise<ProjectInfo> {
-    const envVars = parseEnvFile(path.join(projectDir, '.env'))
     let envFiles: string[] = []
     try {
       if (isWslPath(projectDir)) {
@@ -64,6 +66,8 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
       logErr('PROJECT', '获取项目信息失败', e)
       envFiles = []
     }
+    // 在 await 之后一次性读取 .env 与 md5，避免跨 await 读到新旧混合内容
+    const envVars = parseEnvFile(path.join(projectDir, '.env'))
     return {
       appName: envVars['APP_NAME'] || '',
       appEnv: envVars['APP_ENV'] || '',
@@ -88,14 +92,14 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
   async function switchProject(id: string, envFileName: string): Promise<{ success: true; projectId: string } & ProjectView> {
     const data = load()
     const project = data.projects.find((p) => p.id === id)
-    if (!project) throw new Error('Project not found')
-    assertSafeChildName(envFileName)
+    if (!project) throw new Error(t(lang(), 'projectNotFound'))
+    assertSafeChildName(envFileName, lang())
     const sourcePath = path.join(project.dir, envFileName)
     const targetPath = path.join(project.dir, '.env')
-    if (!fs.existsSync(sourcePath)) throw new Error(`${envFileName} does not exist`)
+    if (!fs.existsSync(sourcePath)) throw new Error(t(lang(), 'fileNotFound', { file: envFileName }))
     try {
       if (isWslPath(project.dir)) {
-        wslCopyFile(sourcePath, targetPath)
+        wslCopyFile(sourcePath, targetPath, lang())
       } else {
         // 逐字节拷贝，保留原 .env 权限，避免改写非 UTF-8 字节（如 GBK 中文）
         fs.copyFileSync(sourcePath, targetPath)
@@ -106,7 +110,7 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
       return { success: true, projectId: id, ...(await buildProjectView(project)) }
     } catch (e) {
       logErr('PROJECT', '环境切换失败', id, envFileName, e)
-      throw new Error('Switch failed: ' + (e instanceof Error ? e.message : String(e)))
+      throw new Error(t(lang(), 'switchFailed') + ': ' + (e instanceof Error ? e.message : String(e)))
     }
   }
 

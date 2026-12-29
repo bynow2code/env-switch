@@ -42,7 +42,7 @@ describe('env services', () => {
   it('wslListEnvFilesArgs quotes only dir so wildcard expands in real sh (including quote in path)', async () => {
     const { wslListEnvFilesArgs } = await import('../../src/main/services/env')
     expect(wslListEnvFilesArgs('Ubuntu', '/home/me')).toEqual([
-      'wsl.exe', ['-d', 'Ubuntu', 'sh', '-c', "ls -1a '/home/me'/.env.* 2>/dev/null || true"]
+      'wsl.exe', ['-d', 'Ubuntu', 'sh', '-c', "ls -1ad '/home/me'/.env.* 2>/dev/null || true"]
     ])
     const [, args] = wslListEnvFilesArgs('Ubuntu', "/home/it's")
     expect(args[4]).toContain("'/home/it'\\''s'/.env.*")
@@ -53,11 +53,20 @@ describe('env services', () => {
       fs.mkdirSync(dir, { recursive: true })
       fs.writeFileSync(path.join(dir, 'a.envtest'), 'x')
       fs.writeFileSync(path.join(dir, 'b.envtest'), 'y')
+      // Directory named *.envtest with a nested file: -d must list dir itself, not its contents
+      fs.mkdirSync(path.join(dir, 'sub.envtest'))
+      fs.writeFileSync(path.join(dir, 'sub.envtest', 'inside.envtest'), 'z')
       const [, realArgs] = wslListEnvFilesArgs('Ubuntu', dir)
       const script = realArgs[4].replace('.env.*', '*.envtest')
       const out = realExecFileSync('sh', ['-c', script], { encoding: 'utf-8' }).trim()
-      expect(out.split('\n').map((l) => path.basename(l)).sort()).toEqual(['a.envtest', 'b.envtest'])
+      expect(out.split('\n').map((l) => path.basename(l)).sort()).toEqual(['a.envtest', 'b.envtest', 'sub.envtest'])
     }
+  })
+
+  it('assertSafeChildName localizes error when lang passed', async () => {
+    const { assertSafeChildName } = await import('../../src/main/services/env')
+    expect(() => assertSafeChildName('../x', 'zh')).toThrow('非法文件名')
+    expect(() => assertSafeChildName('../x', 'en')).toThrow('Invalid file name')
   })
 
   it('assertSafeChildName rejects path traversal and accepts plain filenames', async () => {

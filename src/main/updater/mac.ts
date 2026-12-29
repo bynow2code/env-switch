@@ -13,6 +13,7 @@ import type { IpcMain } from 'electron'
 import type { Logger } from '../logger'
 import { IPC_CHANNELS } from '../../shared/types'
 import type { Progress, UpdateEvent } from './progress'
+import { t, type AppLanguage, type MessageKey } from '../../shared/i18n'
 import { withTimeout } from './net'
 import {
   compareVersions,
@@ -49,12 +50,12 @@ function sha512File(filePath: string): Promise<string> {
 interface ReleaseAsset { name: string; browser_download_url: string }
 interface Release { tag: string; htmlUrl: string; assets: ReleaseAsset[] }
 
-async function fetchLatestRelease(): Promise<Release> {
+async function fetchLatestRelease(lang: AppLanguage = 'en'): Promise<Release> {
   const response = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'EnvSwitch' },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
   })
-  if (!response.ok) throw new Error(`Failed to fetch latest release: HTTP ${response.status}`)
+  if (!response.ok) throw new Error(t(lang, 'fetchReleaseFail', { status: response.status }))
   const json = (await response.json()) as { tag_name?: string; html_url?: string; assets?: ReleaseAsset[] }
   return {
     tag: json.tag_name ?? '',
@@ -89,10 +90,13 @@ export interface MacUpdaterDeps {
   logErr: Logger['logErr']
   send: (e: UpdateEvent) => void
   progress: Progress
+  getLang?: () => AppLanguage
 }
 
 export function registerMacUpdater(deps: MacUpdaterDeps): void {
   const { ipcMain, log, logErr, send, progress } = deps
+  const lang = () => deps.getLang ? deps.getLang() : 'en'
+  const tr = (key: MessageKey, vars?: Record<string, string | number>) => t(lang(), key, vars)
 
   let pendingRelease: Release | null = null
   let extractedAppPath: string | null = null
@@ -112,8 +116,8 @@ export function registerMacUpdater(deps: MacUpdaterDeps): void {
     log('[UPDATE-MAC] check-updates 开始 …')
     send({ type: 'checking' })
     try {
-      const release = await withTimeout(fetchLatestRelease(), FETCH_TIMEOUT_MS + 5000, 'Update check timed out (GitHub may be unreachable)')
-      if (!release.tag) { send({ type: 'error', message: 'Latest release tag was not found' }); return }
+      const release = await withTimeout(fetchLatestRelease(lang()), FETCH_TIMEOUT_MS + 5000, tr('macCheckTimeout'))
+      if (!release.tag) { send({ type: 'error', message: tr('noReleaseTag') }); return }
       const current = app.getVersion()
       if (compareVersions(current, release.tag) >= 0) {
         log(`[UPDATE-MAC] 已是最新版本 ${current}`)
@@ -134,7 +138,7 @@ export function registerMacUpdater(deps: MacUpdaterDeps): void {
   ipcMain.handle(IPC_CHANNELS.UPDATE_DOWNLOAD, async () => {
     if (!progress.claim('download')) { log('[UPDATE-MAC] download-update 忽略 - 正在下载中'); return }
     if (!pendingRelease) {
-      send({ type: 'error', message: 'No update to download (check for updates first)' })
+      send({ type: 'error', message: tr('noUpdateToDownload') })
       progress.release('download')
       return
     }
@@ -144,7 +148,7 @@ export function registerMacUpdater(deps: MacUpdaterDeps): void {
     // 严格匹配当前架构，绝不静默装错架构的包
     const asset = release.assets.find((a) => a.name.endsWith(`${arch}.zip`))
     if (!asset) {
-      send({ type: 'error', message: `No update package found for architecture (${arch})` })
+      send({ type: 'error', message: tr('noArchPackage', { arch }) })
       await openReleasePage(release.htmlUrl).catch(() => undefined)
       progress.release('download')
       return
@@ -152,7 +156,7 @@ export function registerMacUpdater(deps: MacUpdaterDeps): void {
     // 无代码签名的自研链路必须借 electron-updater 的清单做 sha512 完整性校验
     const manifestAsset = release.assets.find((a) => a.name === 'latest-mac.yml')
     if (!manifestAsset) {
-      send({ type: 'error', message: 'Update manifest missing; cannot verify integrity. Opened download page for manual install.' })
+      send({ type: 'error', message: tr('manifestMissing') })
       await openReleasePage(release.htmlUrl).catch(() => undefined)
       progress.release('download')
       return
@@ -166,11 +170,11 @@ export function registerMacUpdater(deps: MacUpdaterDeps): void {
       const manifestResponse = await fetch(manifestAsset.browser_download_url, {
         redirect: 'follow', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
       })
-      if (!manifestResponse.ok || !manifestResponse.body) throw new Error(`Failed to download update manifest: HTTP ${manifestResponse.status}`)
+      if (!manifestResponse.ok || !manifestResponse.body) throw new Error(tr('manifestDownloadFail', { status: manifestResponse.status }))
       await pipeline(manifestResponse, manifestPath)
       const checksums = parseLatestMacChecksums(await fs.readFile(manifestPath, 'utf8'))
       const expectedSha512 = checksums[asset.name]
-      if (!expectedSha512) throw new Error(`Checksum not found in manifest for ${asset.name}`)
+      if (!expectedSha512) throw new Error(tr('checksumMissing', { name: asset.name }))
 
       // 空闲超时：每收到一个 chunk 重置计时器，只惩罚死连接
       const idleController = new AbortController()
@@ -178,27 +182,27 @@ export function registerMacUpdater(deps: MacUpdaterDeps): void {
       const armIdleTimer = (): void => {
         if (idleTimer) clearTimeout(idleTimer)
         idleTimer = setTimeout(
-          () => idleController.abort(new Error(`Download timed out: no data for ${DOWNLOAD_IDLE_TIMEOUT_MS / 1000} seconds`)),
+          () => idleController.abort(new Error(tr('downloadTimeout', { seconds: DOWNLOAD_IDLE_TIMEOUT_MS / 1000 }))),
           DOWNLOAD_IDLE_TIMEOUT_MS
         )
       }
       try {
         armIdleTimer()
         const response = await fetch(asset.browser_download_url, { redirect: 'follow', signal: idleController.signal })
-        if (!response.ok || !response.body) throw new Error(`Download failed: HTTP ${response.status}`)
-        await pipeline(response, zipPath, armIdleTimer, (percent) => send({ type: 'downloading', progress: percent }))
+        if (!response.ok || !response.body) throw new Error(tr('downloadFail', { status: response.status }))
+        await pipeline(response, zipPath, armIdleTimer, (percent) => send({ type: 'downloading', progress: percent }), lang())
       } finally {
         if (idleTimer) clearTimeout(idleTimer)
       }
 
       const actualSha512 = await sha512File(zipPath)
-      if (actualSha512 !== expectedSha512) throw new Error('Update integrity check failed (sha512 mismatch); download discarded')
+      if (actualSha512 !== expectedSha512) throw new Error(tr('integrityFail'))
 
       const extractDir = path.join(workDir, 'extract')
       await fs.mkdir(extractDir, { recursive: true })
       await runDitto(zipPath, extractDir)
       const appBundle = (await fs.readdir(extractDir)).find((n) => n.endsWith('.app'))
-      if (!appBundle) throw new Error('No .app bundle found in update package')
+      if (!appBundle) throw new Error(tr('noAppBundle'))
       extractedAppPath = path.join(extractDir, appBundle)
       extractedVersion = release.tag
       log(`[UPDATE-MAC] 下载、校验并解压完成，新 .app: ${extractedAppPath}`)
@@ -213,29 +217,29 @@ export function registerMacUpdater(deps: MacUpdaterDeps): void {
 
   ipcMain.handle(IPC_CHANNELS.UPDATE_START, () => {
     void (async () => {
-      if (!pendingRelease) { send({ type: 'error', message: 'Please check for updates first' }); return }
+      if (!pendingRelease) { send({ type: 'error', message: tr('checkFirst') }); return }
       if (!extractedAppPath || !workDir || extractedVersion !== pendingRelease.tag) {
-        send({ type: 'error', message: 'Downloaded update does not match current release; please download again' })
+        send({ type: 'error', message: tr('updateVersionMismatch') })
         await openReleasePage(pendingRelease.htmlUrl).catch(() => undefined)
         return
       }
       try {
         await fs.access(extractedAppPath)
       } catch {
-        send({ type: 'error', message: 'Downloaded update package is missing; please download again' })
+        send({ type: 'error', message: tr('updatePackageMissing') })
         await openReleasePage(pendingRelease.htmlUrl).catch(() => undefined)
         return
       }
       const appPath = deriveAppPath(app.getAppPath())
       if (!appPath) {
-        send({ type: 'error', message: 'Cannot determine app location; opened download page for manual replacement' })
+        send({ type: 'error', message: tr('cannotFindAppLocation') })
         await openReleasePage(pendingRelease.htmlUrl).catch(() => undefined)
         return
       }
       const writable = await canWrite(path.dirname(appPath))
       const action = decideMacUpdateAction({ appPath, canWriteTarget: writable })
       if (action === 'manual-download') {
-        send({ type: 'error', message: 'Auto-update not supported at current location or permissions; opened download page' })
+        send({ type: 'error', message: tr('updateNotSupportedHere') })
         await openReleasePage(pendingRelease.htmlUrl).catch(() => undefined)
         return
       }
@@ -266,7 +270,8 @@ async function pipeline(
   response: Response,
   destPath: string,
   armIdleTimer?: () => void,
-  onProgress?: (percent: number) => void
+  onProgress?: (percent: number) => void,
+  lang: AppLanguage = 'en'
 ): Promise<void> {
   const totalBytes = parseInt(response.headers.get('content-length') || '0', 10)
   if (onProgress && totalBytes > 0) onProgress(0)
@@ -280,7 +285,7 @@ async function pipeline(
   const waitDrainOrError = (): Promise<void> => new Promise<void>((resolve, reject) => {
     const cleanup = (): void => { out.off('drain', onDrain); out.off('error', onFail); out.off('close', onFail) }
     const onDrain = (): void => { cleanup(); resolve() }
-    const onFail = (): void => { cleanup(); reject(writeError || new Error('Write stream closed prematurely')) }
+    const onFail = (): void => { cleanup(); reject(writeError || new Error(t(lang, 'writeStreamClosed'))) }
     out.once('drain', onDrain)
     out.once('error', onFail)
     out.once('close', onFail)
@@ -297,7 +302,7 @@ async function pipeline(
     }
     await new Promise<void>((resolve, reject) => {
       const cleanup = (): void => { out.off('error', onEndError); out.off('close', onEndError) }
-      const onEndError = (): void => { cleanup(); reject(writeError || new Error('Write stream closed prematurely')) }
+      const onEndError = (): void => { cleanup(); reject(writeError || new Error(t(lang, 'writeStreamClosed'))) }
       out.once('error', onEndError)
       out.once('close', onEndError)
       out.end(() => { cleanup(); resolve() })

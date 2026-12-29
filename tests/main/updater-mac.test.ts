@@ -280,6 +280,13 @@ describe('mac updater (aligned with easy-ops, sha512 verification)', () => {
     expect(mocks.spawn).not.toHaveBeenCalled()
   })
 
+  it('localizes update error prompts via getLang', async () => {
+    const { deps, handlers, send } = makeDeps()
+    registerMacUpdater({ ...deps, getLang: () => 'zh' } as never)
+    await handlers.get(IPC_CHANNELS.UPDATE_DOWNLOAD)!()
+    expect(send).toHaveBeenCalledWith({ type: 'error', message: '没有可下载的更新（请先检查更新）' })
+  })
+
   it('UPDATE_START manual-download when app is not under /Applications', async () => {
     const { deps, handlers, send } = makeDeps()
     registerMacUpdater(deps)

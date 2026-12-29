@@ -1,4 +1,5 @@
-import type { AppInfo, ProjectView, Settings, UpdateEvent } from '../shared/types'
+import type { AppInfo, EnvFileView, ProjectView, Settings, ThemeSetting, UpdateEvent } from '../shared/types'
+import type { LanguageSetting } from '../shared/i18n'
 
 export interface EnvSwitchApi {
   projects: {
@@ -8,10 +9,12 @@ export interface EnvSwitchApi {
     remove(id: string): Promise<{ success: true }>
     reorder(ids: string[]): Promise<{ success: true }>
     switch(id: string, envFileName: string): Promise<ProjectView>
+    viewFile(id: string, fileName: string): Promise<EnvFileView>
+    saveFile(id: string, fileName: string, content: string): Promise<{ success: true }>
   }
   settings: {
     get(): Promise<Settings>
-    set(v: number): Promise<Settings>
+    set(s: { wslPollInterval?: number; language?: LanguageSetting; autoCheckUpdates?: boolean; theme?: ThemeSetting }): Promise<Settings>
   }
   app: {
     getInfo(): Promise<AppInfo>

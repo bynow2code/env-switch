@@ -16,6 +16,8 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { projectsApi, settingsApi, appApi, updateApi, envEvents } from './api'
 import { toUserMessage } from './utils/toUserMessage'
+import { t, resolveLanguage, isLanguageSetting } from '../../shared/i18n'
+import SideBySideDiff from './SideBySideDiff'
 import './App.css'
 
 /**
@@ -51,16 +53,6 @@ function PlusIcon({ size = 18 }) {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
       <line x1="12" y1="5" x2="12" y2="19" />
       <line x1="5" y1="12" x2="19" y2="12" />
-    </svg>
-  )
-}
-
-function UpdateIcon({ size = 18 }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
-      <circle cx="12" cy="12" r="10" />
-      <path d="M16 12l-4-4-4 4" />
-      <path d="M12 16V8" />
     </svg>
   )
 }
@@ -117,19 +109,22 @@ async function copyText(text) {
  *   project: import('../../shared/types').ProjectView,
  *   onRequestDelete: (id: string, name: string) => void,
  *   onSwitch: (id: string, file: string) => void,
+ *   onViewFile: (projectId: string, fileName: string) => void,
  *   switching: Record<string, string | null>,
  *   refreshing?: boolean,
  *   onRefresh?: (id: string) => void,
  *   dragHandleProps?: Record<string, unknown>,
  *   innerRef?: any,
  *   style?: any,
- *   isOverlay?: boolean
+ *   isOverlay?: boolean,
+ *   lang: import('../../shared/i18n').AppLanguage
  * }} props
  */
 function ProjectCardView({
   project,
   onRequestDelete,
   onSwitch,
+  onViewFile,
   switching,
   refreshing = false,
   onRefresh = () => {},
@@ -137,6 +132,7 @@ function ProjectCardView({
   innerRef,
   style,
   isOverlay = false,
+  lang,
 }) {
   const [copied, setCopied] = useState(false)
 
@@ -154,7 +150,7 @@ function ProjectCardView({
           <button
             className="btn-drag"
             {...dragHandleProps}
-            title="Drag to reorder"
+            title={t(lang, 'dragReorder')}
           >
             ⠿
           </button>
@@ -163,14 +159,14 @@ function ProjectCardView({
             className={`card-refresh${refreshing ? ' spinning' : ''}`}
             onClick={() => onRefresh(project.id)}
             disabled={refreshing}
-            title="Refresh project"
+            title={t(lang, 'refreshCard')}
           >
             <RefreshCwIcon size={14} />
           </button>
           <button
             type="button"
             className="project-dir-btn"
-            title={`${project.dir} (click to copy)`}
+            title={t(lang, 'dirCopyTitle', { dir: project.dir })}
             onClick={async () => {
               const ok = await copyText(project.dir)
               if (ok) {
@@ -179,30 +175,41 @@ function ProjectCardView({
               }
             }}
           >
-            {copied ? 'Copied' : 'Path'}
+            {copied ? t(lang, 'copied') : t(lang, 'pathLabel')}
           </button>
           <button
             className="btn-delete"
             onClick={() => onRequestDelete(project.id, project.name)}
-            title="Remove project"
+            title={t(lang, 'removeProjectTitle')}
           >
-            Remove
+            {t(lang, 'removeBtn')}
           </button>
         </div>
       </div>
 
       <div className="env-current">
-        <span className="env-label">Current</span>
+        <span className="env-label">{t(lang, 'currentLabel')}</span>
         <span className="env-pair">
           <span className="env-k">APP_NAME</span>
-          <span className="env-value env-badge">{project.appName || <em>Not set</em>}</span>
+          <span className="env-value env-badge">{project.appName || <em>{t(lang, 'notSet')}</em>}</span>
         </span>
         <span className="env-pair">
           <span className="env-k">APP_ENV</span>
           <span className="env-value env-badge">
-            {project.appEnv || <em>Not set</em>}
+            {project.appEnv || <em>{t(lang, 'notSet')}</em>}
           </span>
         </span>
+        <button
+          type="button"
+          className="btn-edit-current"
+          onClick={() => onViewFile(project.id, project.envFiles[0] || '.env')}
+          title={t(lang, 'viewCurrentEnvTitle')}
+          aria-label={`${t(lang, 'viewCurrentEnvTitle')}: ${project.name}`}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="13" height="13">
+            <path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+          </svg>
+        </button>
       </div>
 
       {project.envFiles.length > 0 && (
@@ -216,14 +223,26 @@ function ProjectCardView({
                 <div key={file} className={`env-file-item${isActive ? ' active' : ''}`}>
                   <span className="env-file-name">{file}</span>
                   <div className="env-file-actions">
+                    <button
+                      type="button"
+                      className="btn-view-env"
+                      onClick={() => onViewFile(project.id, file)}
+                      title={t(lang, 'viewConfigTitle')}
+                      aria-label={`${t(lang, 'viewConfigTitle')}: ${file}`}
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="14" height="14">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    </button>
                     {isActive && (
-                      <span className="env-file-active-tag" title="Current .env matches this file (identical md5)">Active</span>
+                      <span className="env-file-active-tag" title={t(lang, 'activeBadgeTitle')}>{t(lang, 'activeBadge')}</span>
                     )}
                     <button
                       className={`btn-switch ${isSwitching ? 'switching' : ''}`}
                       onClick={() => onSwitch(project.id, file)}
                       disabled={!!switching[project.id]}
-                      title={isActive ? 'Re-apply this config (overwrite current .env)' : 'Switch to this environment'}
+                      title={isActive ? t(lang, 'reapplyTitle') : t(lang, 'switchTitle')}
                     >
                       {isSwitching ? (
                         <span className="switch-dots">…</span>
@@ -244,7 +263,7 @@ function ProjectCardView({
 
       {project.envFiles.length === 0 && (
         <div className="env-files-empty">
-          No .env.xxx config files
+          {t(lang, 'noEnvFiles')}
         </div>
       )}
     </div>
@@ -256,12 +275,14 @@ function ProjectCardView({
  *   project: import('../../shared/types').ProjectView,
  *   onRequestDelete: (id: string, name: string) => void,
  *   onSwitch: (id: string, file: string) => void,
+ *   onViewFile: (projectId: string, fileName: string) => void,
  *   switching: Record<string, string | null>,
  *   refreshing?: boolean,
- *   onRefresh?: (id: string) => void
+ *   onRefresh?: (id: string) => void,
+ *   lang: import('../../shared/i18n').AppLanguage
  * }} props
  */
-function SortableProjectCard({ project, onRequestDelete, onSwitch, switching, refreshing, onRefresh }) {
+function SortableProjectCard({ project, onRequestDelete, onSwitch, onViewFile, switching, refreshing, onRefresh, lang }) {
   const {
     attributes,
     listeners,
@@ -284,9 +305,11 @@ function SortableProjectCard({ project, onRequestDelete, onSwitch, switching, re
       project={project}
       onRequestDelete={onRequestDelete}
       onSwitch={onSwitch}
+      onViewFile={onViewFile}
       switching={switching}
       refreshing={refreshing}
       onRefresh={onRefresh}
+      lang={lang}
       dragHandleProps={{ ...attributes, ...listeners }}
       innerRef={setNodeRef}
       style={style}
@@ -302,6 +325,7 @@ function App() {
   const [newDir, setNewDir] = useState('')
   const [error, setError] = useState('')
   const [switching, setSwitching] = useState(/** @type {Record<string, string | null>} */ ({}))
+  const [compareTarget, setCompareTarget] = useState(/** @type {null | { projectId: string, rightFile: string, envFiles: string[] }} */ (null))
 
   const [globalRefreshing, setGlobalRefreshing] = useState(false)
   const [cardRefreshing, setCardRefreshing] = useState(/** @type {Record<string, boolean>} */ ({}))
@@ -311,16 +335,43 @@ function App() {
   const [showSettingsModal, setShowSettingsModal] = useState(false)
   const [settingsSaving, setSettingsSaving] = useState(false)
   const [settingsError, setSettingsError] = useState('')
+  const [language, setLanguage] = useState(/** @type {import('../../shared/i18n').LanguageSetting} */ ('auto'))
+  const [autoCheckUpdates, setAutoCheckUpdates] = useState(true)
+  const [draftAutoCheck, setDraftAutoCheck] = useState(true)
+  const [theme, setTheme] = useState(/** @type {import('../../shared/types').ThemeSetting} */ ('auto'))
+  const [draftTheme, setDraftTheme] = useState(/** @type {import('../../shared/types').ThemeSetting} */ ('auto'))
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
+  const activeThemeSetting = showSettingsModal ? draftTheme : theme
+  const effectiveTheme = activeThemeSetting === 'auto' ? (systemDark ? 'dark' : 'light') : activeThemeSetting
+  useEffect(() => {
+    document.documentElement.dataset.theme = effectiveTheme
+  }, [effectiveTheme])
+  useEffect(() => {
+    const mql = window.matchMedia?.('(prefers-color-scheme: dark)')
+    if (!mql?.addEventListener) return
+    const onChange = (/** @type {MediaQueryListEvent} */ e) => setSystemDark(e.matches)
+    mql.addEventListener('change', onChange)
+    return () => mql.removeEventListener?.('change', onChange)
+  }, [])
+  const [draftLanguage, setDraftLanguage] = useState(/** @type {import('../../shared/i18n').LanguageSetting} */ ('auto'))
+  const [appLocale, setAppLocale] = useState(typeof navigator !== 'undefined' ? navigator.language || 'en' : 'en')
+  const lang = resolveLanguage(showSettingsModal ? draftLanguage : language, appLocale)
+  /**
+   * @param {import('../../shared/i18n').MessageKey} key
+   * @param {Record<string, string | number>} [vars]
+   */
+  const tr = (key, vars) => t(lang, key, vars)
 
   const [appVersion, setAppVersion] = useState('')
   const [appInfo, setAppInfo] = useState(/** @type {import('../../shared/types').AppInfo | null} */ (null))
   const [showInfoModal, setShowInfoModal] = useState(false)
-  const [showUpdateModal, setShowUpdateModal] = useState(false)
+  const [manualUpdate, setManualUpdate] = useState(false)
   // updateState: idle | checking | available | not-available | downloading | downloaded | error
   const [updateState, setUpdateState] = useState('idle')
   const [updateInfo, setUpdateInfo] = useState({ version: '', releaseNotes: '' })
   const [updateProgress, setUpdateProgress] = useState(0)
   const [updateError, setUpdateError] = useState('')
+  const [refreshToast, setRefreshToast] = useState(/** @type {null | { id: number, text: string, ok: boolean }} */ (null))
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -335,8 +386,10 @@ function App() {
     try {
       const data = await projectsApi.list()
       setProjects(data)
+      return true
     } catch (e) {
       console.error('Failed to load projects:', e)
+      return false
     } finally {
       setLoading(false)
     }
@@ -354,11 +407,18 @@ function App() {
   const refreshAll = useCallback(async () => {
     setGlobalRefreshing(true)
     try {
-      await loadProjects()
+      const [ok] = await Promise.all([loadProjects(), new Promise(r => setTimeout(r, 450))])
+      setRefreshToast({ id: Date.now(), text: t(lang, ok ? 'refreshDoneToast' : 'refreshFailToast'), ok })
     } finally {
       setGlobalRefreshing(false)
     }
-  }, [loadProjects])
+  }, [loadProjects, lang])
+
+  useEffect(() => {
+    if (!refreshToast) return
+    const timer = setTimeout(() => setRefreshToast(null), 2200)
+    return () => clearTimeout(timer)
+  }, [refreshToast])
 
   const refreshCard = useCallback(
     /** @type {(projectId: string) => Promise<void>} */ (
@@ -378,25 +438,45 @@ function App() {
   )
 
   useEffect(() => {
-    settingsApi.get()
-      .then(d => {
-        if (d && typeof d.wslPollInterval === 'number') {
-          setSettingsInput(String(d.wslPollInterval))
+    Promise.all([settingsApi.get().catch(() => null), appApi.getInfo().catch(() => null)])
+      .then(([d, info]) => {
+        if (d) {
+          if (typeof d.wslPollInterval === 'number') setSettingsInput(String(d.wslPollInterval))
+          if (isLanguageSetting(d.language)) setLanguage(d.language)
+          if (typeof d.autoCheckUpdates === 'boolean') setAutoCheckUpdates(d.autoCheckUpdates)
+          if (d.theme === 'auto' || d.theme === 'light' || d.theme === 'dark') setTheme(d.theme)
+        }
+        if (info) {
+          if (info.version) setAppVersion(info.version)
+          setAppInfo(info)
+          if (info.locale) setAppLocale(info.locale)
+        }
+        // 启动时静默后台检查更新：不自动弹窗，有新版本时在设置按钮上显示提醒角标
+        if (d && d.autoCheckUpdates !== false && (!info || !info.isDev)) {
+          setManualUpdate(false)
+          updateApi.check().catch(() => {})
         }
       })
-      .catch(() => {})
   }, [])
 
   const saveSettings = async () => {
     setSettingsError('')
     const val = Number(settingsInput)
     if (!Number.isInteger(val) || val < 500 || val > 60000) {
-      setSettingsError('Interval must be an integer between 500 and 60000 ms.')
+      setSettingsError(tr('intervalInvalid'))
       return
     }
     setSettingsSaving(true)
     try {
-      await settingsApi.set(val)
+      await settingsApi.set({
+        wslPollInterval: val,
+        language: draftLanguage,
+        autoCheckUpdates: draftAutoCheck,
+        theme: draftTheme
+      })
+      setLanguage(draftLanguage)
+      setAutoCheckUpdates(draftAutoCheck)
+      setTheme(draftTheme)
       setShowSettingsModal(false)
       // Saving interval rebuilds WSL pollers; clear checking state so no card gets stuck spinning.
       setWslChecking({})
@@ -430,13 +510,6 @@ function App() {
   }, [applyProjectUpdate])
 
   useEffect(() => {
-    appApi.getInfo()
-      .then(info => {
-        if (info && info.version) setAppVersion(info.version)
-        if (info) setAppInfo(info)
-      })
-      .catch(() => {})
-
     const unsub = updateApi.onEvent((data) => {
       switch (data.type) {
         case 'checking':
@@ -465,7 +538,7 @@ function App() {
           break
         case 'error':
           setUpdateState('error')
-          setUpdateError(data.message || 'Unknown error')
+          setUpdateError(data.message)
           break
         default:
           break
@@ -475,8 +548,16 @@ function App() {
     return () => { if (unsub) unsub() }
   }, [])
 
+  const openSettings = () => {
+    setDraftLanguage(language)
+    setDraftTheme(theme)
+    setDraftAutoCheck(autoCheckUpdates)
+    setSettingsError('')
+    setShowSettingsModal(true)
+  }
+
   const handleCheckUpdates = () => {
-    setShowUpdateModal(true)
+    setManualUpdate(true)
     setUpdateError('')
     if (updateState !== 'downloaded') setUpdateState('checking')
     updateApi.check().catch((e) => {
@@ -494,7 +575,7 @@ function App() {
 
   const handleStartUpdate = () => {
     updateApi.start().catch(() => {
-      setUpdateError('Restart failed. Please close and reopen the app manually.')
+      setUpdateError(tr('restartFailedMsg'))
       setUpdateState('error')
     })
   }
@@ -502,7 +583,7 @@ function App() {
   const addProject = async () => {
     setError('')
     if (!newDir.trim()) {
-      setError('Please enter a project directory path')
+      setError(tr('dirRequiredMsg'))
       return
     }
     try {
@@ -530,7 +611,7 @@ function App() {
       await projectsApi.remove(id)
       setProjects(prev => prev.filter(p => p.id !== id))
     } catch (e) {
-      alert('Remove failed: ' + toUserMessage(e))
+      alert(tr('removeFailedPrefix') + ': ' + toUserMessage(e))
     }
   }
 
@@ -550,7 +631,7 @@ function App() {
       const data = await projectsApi.switch(projectId, envFileName)
       applyProjectUpdate(projectId, pickEnvFields(data))
     } catch (e) {
-      alert('Switch failed: ' + toUserMessage(e))
+      alert(toUserMessage(e))
     } finally {
       setSwitching(prev => ({ ...prev, [projectId]: null }))
     }
@@ -580,28 +661,33 @@ function App() {
     })
   }
 
+  const openCompare = (/** @type {string} */ projectId, /** @type {string} */ rightFile, /** @type {string[]} */ envFiles) => {
+    setCompareTarget({ projectId, rightFile, envFiles })
+  }
+
   if (loading) {
-    return <div className="loading">Loading...</div>
+    return <div className="loading">{tr('loading')}</div>
   }
 
   return (
-    <div className="app">
+    <div className={`app${typeof navigator !== 'undefined' && /Macintosh/.test(navigator.userAgent) ? ' is-mac' : ''}`}>
       <header className="app-header">
+        <div className="app-header-brand">
+          <img src="./logo.svg" className="brand-icon" alt="" />
+          <span className="brand-name">EnvSwitch</span>
+        </div>
         <div className="app-header-right">
-          <button className="btn-icon" onClick={() => setShowAddDialog(true)} title="Add project">
+          <button className="btn-icon" onClick={() => setShowAddDialog(true)} title={tr('addProjectTitle')}>
             <PlusIcon />
           </button>
-          <button className="btn-icon" onClick={() => refreshAll()} title="Refresh projects">
+          <button className="btn-icon" onClick={() => refreshAll()} title={tr('refreshAllTitle')}>
             <RefreshCwIcon size={18} />
           </button>
-          <button className="btn-icon" onClick={handleCheckUpdates} title={updateState === 'downloaded' ? 'Update available, click to view' : 'Check for updates'} disabled={updateState === 'checking'}>
-            <UpdateIcon />
-            {updateState === 'downloaded' && <span className="update-badge">!</span>}
-          </button>
-          <button className="btn-icon" onClick={() => setShowSettingsModal(true)} title="Settings">
+          <button className="btn-icon" onClick={openSettings} title={updateState === 'available' || updateState === 'downloaded' ? tr('updateAvailableTitle') : tr('settingsTitle')}>
             <SettingsIcon />
+            {(updateState === 'available' || updateState === 'downloaded') && <span className="update-badge">!</span>}
           </button>
-          <button className="btn-icon" onClick={() => setShowInfoModal(true)} title="App info">
+          <button className="btn-icon" onClick={() => setShowInfoModal(true)} title={tr('appInfoTitle')}>
             <InfoIcon />
           </button>
         </div>
@@ -610,25 +696,25 @@ function App() {
       {showAddDialog && (
         <div className="dialog-overlay">
           <div className="dialog" onClick={e => e.stopPropagation()}>
-            <h2>Add Project</h2>
+            <h2>{tr('addDialogTitle')}</h2>
             <div className="form-group">
-              <label>Project root directory</label>
+              <label>{tr('projectDirLabel')}</label>
               <div className="path-input-row">
                 <input
                   type="text"
                   value={newDir}
                   onChange={e => setNewDir(e.target.value)}
-                  placeholder="e.g. D:\projects\my-app"
+                  placeholder={tr('dirPlaceholder')}
                   onKeyDown={e => e.key === 'Enter' && addProject()}
                   autoFocus
                 />
-                <button type="button" className="btn-browse" onClick={handleBrowse}>Browse…</button>
+                <button type="button" className="btn-browse" onClick={handleBrowse}>{tr('browseBtn')}</button>
               </div>
             </div>
             {error && <div className="error-msg">{error}</div>}
             <div className="dialog-actions">
-              <button className="btn-cancel" onClick={() => setShowAddDialog(false)}>Cancel</button>
-              <button className="btn-confirm" onClick={addProject}>Add</button>
+              <button className="btn-cancel" onClick={() => setShowAddDialog(false)}>{tr('cancelBtn')}</button>
+              <button className="btn-confirm" onClick={addProject}>{tr('addBtn')}</button>
             </div>
           </div>
         </div>
@@ -637,14 +723,11 @@ function App() {
       {deleteTarget && (
         <div className="dialog-overlay">
           <div className="dialog" onClick={e => e.stopPropagation()}>
-            <h2>Remove Project</h2>
-            <p className="confirm-text">
-              Remove project <strong>{deleteTarget.name}</strong> from the list?<br />
-              This only removes its saved mapping. <strong>Files on disk will not be deleted.</strong>
-            </p>
+            <h2>{tr('removeDialogTitle')}</h2>
+            <p className="confirm-text">{tr('removeConfirmBody', { name: deleteTarget.name })}</p>
             <div className="dialog-actions">
-              <button className="btn-cancel" onClick={() => setDeleteTarget(null)}>Cancel</button>
-              <button className="btn-danger" onClick={confirmDelete}>Remove</button>
+              <button className="btn-cancel" onClick={() => setDeleteTarget(null)}>{tr('cancelBtn')}</button>
+              <button className="btn-danger" onClick={confirmDelete}>{tr('removeBtn')}</button>
             </div>
           </div>
         </div>
@@ -653,7 +736,7 @@ function App() {
       <div className="project-list">
         {projects.length === 0 ? (
           <div className="empty-state">
-            <p>No projects yet. Click the &quot;+&quot; button above to add one.</p>
+            <p>{tr('emptyProjects')}</p>
           </div>
         ) : (
           <DndContext
@@ -674,9 +757,11 @@ function App() {
                     project={project}
                     onRequestDelete={(id, name) => setDeleteTarget({ id, name })}
                     onSwitch={switchEnv}
+                    onViewFile={(id, file) => openCompare(id, file, projects.find(p => p.id === id)?.envFiles || [file])}
                     switching={switching}
                     refreshing={refreshing}
                     onRefresh={refreshCard}
+                    lang={lang}
                   />
                 )
               })}
@@ -688,9 +773,11 @@ function App() {
                   project={activeProject}
                   onRequestDelete={() => {}}
                   onSwitch={switchEnv}
+                  onViewFile={() => {}}
                   switching={switching}
                   refreshing={false}
                   onRefresh={() => {}}
+                  lang={lang}
                   isOverlay
                 />
               ) : null}
@@ -699,108 +786,48 @@ function App() {
         )}
       </div>
 
-      {showUpdateModal && (
-        <div className="dialog-overlay">
-          <div className="dialog update-dialog" onClick={e => e.stopPropagation()}>
-            <h2>Check for Updates</h2>
-            <div className="update-body">
-              {updateState === 'idle' && <p>Click the button below to check for the latest version.</p>}
-              {updateState === 'checking' && <p>Checking for updates…</p>}
-              {updateState === 'not-available' && <p>Already up to date (v{appVersion}).</p>}
-              {updateState === 'available' && (
-                <div>
-                  <p>New version <strong>v{updateInfo.version}</strong> found.</p>
-                  {updateInfo.releaseNotes && (
-                    <div
-                      className="update-notes"
-                      dangerouslySetInnerHTML={{ __html: updateInfo.releaseNotes }}
-                    />
-                  )}
-                  <p className="update-hint">Download and install this update?</p>
-                </div>
-              )}
-              {updateState === 'downloading' && (
-                <div>
-                  <p>Downloading update: {updateProgress}%</p>
-                  <div className="update-progress-bar">
-                    <div className="update-progress-fill" style={{ width: `${updateProgress}%` }} />
-                  </div>
-                </div>
-              )}
-              {updateState === 'downloaded' && (
-                <div>
-                  <p>Update downloaded (v{updateInfo.version}).</p>
-                  <p className="update-hint">Restart the app to apply the update.</p>
-                </div>
-              )}
-              {updateState === 'error' && (
-                <div>
-                  <p className="update-error-text">Update error:</p>
-                  <div className="update-notes">{updateError}</div>
-                </div>
-              )}
-            </div>
-            <div className="dialog-actions">
-              {updateState === 'downloaded' ? (
-                <>
-                  <button className="btn-cancel" onClick={() => setShowUpdateModal(false)}>Later</button>
-                  <button className="btn-confirm" onClick={handleStartUpdate}>Restart &amp; Update</button>
-                </>
-              ) : updateState === 'available' ? (
-                <>
-                  <button className="btn-cancel" onClick={() => setShowUpdateModal(false)}>Later</button>
-                  <button className="btn-confirm" onClick={handleDownloadUpdate}>Download &amp; Update</button>
-                </>
-              ) : (
-                <button className="btn-cancel" onClick={() => setShowUpdateModal(false)}>Close</button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
       {showInfoModal && (
         <div className="dialog-overlay">
           <div className="dialog info-dialog" onClick={e => e.stopPropagation()}>
-            <h2>App Info</h2>
+            <h2>{tr('appInfoHeading')}</h2>
             <div className="info-body">
               <div className="info-row">
-                <label>Version</label>
+                <label>{tr('versionLabel')}</label>
                 <div className="info-value">v{appInfo?.version || appVersion}</div>
               </div>
               {appInfo?.repoUrl && (
                 <div className="info-row">
-                  <label>Source</label>
+                  <label>{tr('sourceLabel')}</label>
                   <div className="info-value">
                     <a className="info-link" href="#" onClick={(e) => { e.preventDefault(); if (appInfo.repoUrl) appApi.openExternal(appInfo.repoUrl) }}>GitHub</a>
                   </div>
                 </div>
               )}
               <div className="info-row">
-                <label>Mode</label>
-                <div className="info-value">{appInfo?.isDev ? 'Development' : 'Production'}</div>
+                <label>{tr('modeLabel')}</label>
+                <div className="info-value">{appInfo?.isDev ? tr('modeDev') : tr('modeProd')}</div>
               </div>
               {appInfo?.dataFilePath && (
                 <div className="info-row">
-                  <label>Data File</label>
+                  <label>{tr('dataFileLabel')}</label>
                   <div className="info-path">
                     <span className="info-path-text">{appInfo.dataFilePath}</span>
-                    <button className="btn-copy" onClick={() => copyText(appInfo.dataFilePath)}>Copy</button>
+                    <button className="btn-copy" onClick={() => copyText(appInfo.dataFilePath)}>{tr('copyBtn')}</button>
                   </div>
                 </div>
               )}
               {appInfo?.logFilePath && (
                 <div className="info-row">
-                  <label>Log File</label>
+                  <label>{tr('logFileLabel')}</label>
                   <div className="info-path">
                     <span className="info-path-text">{appInfo.logFilePath}</span>
-                    <button className="btn-copy" onClick={() => copyText(appInfo.logFilePath)}>Copy</button>
+                    <button className="btn-copy" onClick={() => copyText(appInfo.logFilePath)}>{tr('copyBtn')}</button>
                   </div>
                 </div>
               )}
             </div>
             <div className="dialog-actions">
-              <button className="btn-cancel" onClick={() => setShowInfoModal(false)}>Close</button>
+              <button className="btn-cancel" onClick={() => setShowInfoModal(false)}>{tr('closeBtn')}</button>
             </div>
           </div>
         </div>
@@ -809,9 +836,37 @@ function App() {
       {showSettingsModal && (
         <div className="dialog-overlay">
           <div className="dialog settings-dialog" onClick={e => e.stopPropagation()}>
-            <h2>Settings</h2>
+            <h2>{tr('settingsTitle')}</h2>
             <div className="form-group">
-              <label>WSL auto-check interval (ms)</label>
+              <label>{tr('languageLabel')}</label>
+              <select
+                value={draftLanguage}
+                onChange={e => { if (isLanguageSetting(e.target.value)) setDraftLanguage(e.target.value) }}
+                disabled={settingsSaving}
+              >
+                <option value="auto">{tr('languageAuto')}</option>
+                <option value="zh">中文</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label>{tr('themeLabel')}</label>
+              <div className="seg-control seg-full">
+                {(/** @type {import('../../shared/types').ThemeSetting[]} */ (['auto', 'light', 'dark'])).map(v => (
+                  <button
+                    key={v}
+                    type="button"
+                    className={`seg-btn${draftTheme === v ? ' active' : ''}`}
+                    onClick={() => setDraftTheme(v)}
+                    disabled={settingsSaving}
+                  >
+                    {v === 'auto' ? tr('themeAuto') : v === 'light' ? tr('themeLight') : tr('themeDark')}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="form-group">
+              <label>{tr('wslIntervalLabel')}</label>
               <input
                 type="number"
                 min="500"
@@ -821,17 +876,82 @@ function App() {
                 onChange={e => setSettingsInput(e.target.value)}
                 disabled={settingsSaving}
               />
-              <p className="settings-hint">How often WSL projects are polled for .env changes. Range 500–60000 ms.</p>
+              <p className="settings-hint">{tr('wslIntervalHint')}</p>
+            </div>
+            <div className="settings-update">
+              <div className="settings-update-head">
+                <span className="settings-update-title">{tr('softwareUpdateLabel')}</span>
+                <span className="settings-update-version">v{appVersion}</span>
+              </div>
+              {updateState === 'checking' && <p className="update-status-line">{tr('updateChecking')}</p>}
+              {updateState === 'not-available' && <p className="update-status-line">{tr('updateUpToDate', { version: appVersion })}</p>}
+              {updateState === 'available' && (
+                <div className="update-status-line">
+                  <p>{tr('updateAvailableMsg', { version: updateInfo.version })}</p>
+                  {updateInfo.releaseNotes && (
+                    <div className="update-notes" dangerouslySetInnerHTML={{ __html: updateInfo.releaseNotes }} />
+                  )}
+                </div>
+              )}
+              {updateState === 'downloading' && (
+                <div>
+                  <p className="update-status-line">{tr('updateDownloading', { progress: updateProgress })}</p>
+                  <div className="update-progress-bar"><div className="update-progress-fill" style={{ width: `${updateProgress}%` }} /></div>
+                </div>
+              )}
+              {updateState === 'downloaded' && <p className="update-status-line">{tr('updateDownloadedMsg', { version: updateInfo.version })}</p>}
+              {updateState === 'error' && manualUpdate && <div className="error-msg">{updateError}</div>}
+              <div className="settings-update-actions">
+                {updateState === 'downloaded' ? (
+                  <button type="button" className="btn-confirm" onClick={handleStartUpdate}>{tr('restartUpdateBtn')}</button>
+                ) : updateState === 'available' ? (
+                  <button type="button" className="btn-confirm" onClick={handleDownloadUpdate}>{tr('downloadUpdateBtn')}</button>
+                ) : updateState !== 'downloading' ? (
+                  <button type="button" className="btn-confirm settings-check-btn" onClick={handleCheckUpdates} disabled={updateState === 'checking'}>{tr('checkUpdatesTitle')}</button>
+                ) : null}
+              </div>
+              <div className="settings-update-toggle">
+                <label className="toggle-row">
+                  <span>{tr('autoCheckUpdatesLabel')}</span>
+                  <input
+                    type="checkbox"
+                    className="switch-toggle"
+                    checked={draftAutoCheck}
+                    onChange={e => setDraftAutoCheck(e.target.checked)}
+                    disabled={settingsSaving}
+                  />
+                </label>
+              </div>
             </div>
             {settingsError && <div className="error-msg">{settingsError}</div>}
             <div className="dialog-actions">
-              <button className="btn-cancel" onClick={() => { setShowSettingsModal(false); setSettingsError(''); }} disabled={settingsSaving}>Cancel</button>
-              <button className="btn-confirm" onClick={saveSettings} disabled={settingsSaving}>{settingsSaving ? 'Saving…' : 'Save'}</button>
+              <button className="btn-cancel" onClick={() => { setShowSettingsModal(false); setSettingsError(''); }} disabled={settingsSaving}>{tr('cancelBtn')}</button>
+              <button className="btn-confirm" onClick={saveSettings} disabled={settingsSaving}>{settingsSaving ? tr('saving') : tr('saveBtn')}</button>
             </div>
           </div>
         </div>
       )}
 
+      {compareTarget && (
+        <div className="dialog-overlay">
+          <SideBySideDiff
+            key={`${compareTarget.projectId}:${compareTarget.rightFile}`}
+            projectId={compareTarget.projectId}
+            initialRightFile={compareTarget.rightFile}
+            envFiles={compareTarget.envFiles}
+            lang={lang}
+            onClose={() => setCompareTarget(null)}
+            onSaved={(pid) => {
+              projectsApi.get(pid).then(d => applyProjectUpdate(pid, pickEnvFields(d))).catch(() => {})
+            }}
+            onToast={(text, ok) => setRefreshToast({ id: Date.now(), text, ok })}
+          />
+        </div>
+      )}
+
+      {refreshToast && (
+        <div key={refreshToast.id} className={`app-toast${refreshToast.ok ? '' : ' toast-error'}`} role="status">{refreshToast.text}</div>
+      )}
     </div>
   )
 }
