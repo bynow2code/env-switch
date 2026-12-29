@@ -1306,3 +1306,216 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .cmp-hl .tok-export { color: var(--tok-export); }
 .cmp-hl .tok-op { color: var(--tok-op); }
 .cmp-hl .tok-plain { color: var(--tok-plain); }
+
+
+/* Restored settings layout, compact switch, software update card & full toast styles */
+.seg-full {
+  display: flex;
+  width: 100%;
+  margin-bottom: 0;
+}
+
+.seg-full .seg-btn {
+  flex: 1;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  cursor: pointer;
+  margin-bottom: 0;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.toggle-row > span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  font-weight: 400;
+}
+
+.switch-toggle {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-block;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(120, 120, 128, 0.32);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.2s ease;
+  flex-shrink: 0;
+}
+
+.switch-toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), 0 0.5px 1px rgba(0, 0, 0, 0.15);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.switch-toggle:checked {
+  background: var(--accent);
+}
+
+.switch-toggle:checked::after {
+  transform: translateX(14px);
+}
+
+.settings-update {
+  margin-top: 4px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  background: var(--fill);
+  border-radius: 12px;
+}
+
+.settings-update-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.settings-update-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.settings-update-version {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.update-status-line {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.settings-update .update-notes {
+  margin: 8px 0;
+  max-height: 110px;
+}
+
+.settings-update-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.settings-check-btn {
+  min-height: 28px;
+  padding: 4px 14px;
+  font-size: 12.5px;
+}
+
+.settings-update-toggle {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--separator);
+}
+
+/* Main-window floating notification card (success / error) */
+.app-toast {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: min(440px, calc(100vw - 32px));
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--toast-bg, rgba(255, 255, 255, 0.96));
+  color: var(--text);
+  border: 1px solid rgba(52, 199, 89, 0.35);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  animation: toastIn 0.2s ease-out;
+}
+
+.app-toast.toast-error {
+  border-color: rgba(255, 59, 48, 0.42);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(255, 59, 48, 0.10);
+}
+
+:root[data-theme="dark"] .app-toast {
+  background: var(--toast-bg, rgba(44, 44, 46, 0.96));
+}
+
+.toast-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #ffffff;
+  background: #34c759;
+}
+
+.app-toast.toast-error .toast-icon {
+  background: #ff3b30;
+}
+
+.toast-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.toast-close {
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.toast-close:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}

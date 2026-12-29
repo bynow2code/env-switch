@@ -112,7 +112,7 @@ async function copyText(text) {
  *   onViewFile: (projectId: string, fileName: string) => void,
  *   switching: Record<string, string | null>,
  *   refreshing?: boolean,
- *   onRefresh?: (id: string) => void,
+ *   onRefresh?: (id: string, name?: string) => void,
  *   dragHandleProps?: Record<string, unknown>,
  *   innerRef?: any,
  *   style?: any,
@@ -157,7 +157,7 @@ function ProjectCardView({
           <button
             type="button"
             className={`card-refresh${refreshing ? ' spinning' : ''}`}
-            onClick={() => onRefresh(project.id)}
+            onClick={() => onRefresh(project.id, project.name)}
             disabled={refreshing}
             title={t(lang, 'refreshCard')}
           >
@@ -284,7 +284,7 @@ function ProjectCardView({
  *   onViewFile: (projectId: string, fileName: string) => void,
  *   switching: Record<string, string | null>,
  *   refreshing?: boolean,
- *   onRefresh?: (id: string) => void,
+ *   onRefresh?: (id: string, name?: string) => void,
  *   lang: import('../../shared/i18n').AppLanguage
  * }} props
  */
@@ -427,20 +427,21 @@ function App() {
   }, [refreshToast])
 
   const refreshCard = useCallback(
-    /** @type {(projectId: string) => Promise<void>} */ (
-      async (projectId) => {
+    /** @type {(projectId: string, projectName?: string) => Promise<void>} */ (
+      async (projectId, projectName) => {
         setCardRefreshing(prev => ({ ...prev, [projectId]: true }))
         try {
-          const data = await projectsApi.get(projectId)
+          const [data] = await Promise.all([projectsApi.get(projectId), new Promise(r => setTimeout(r, 450))])
           applyProjectUpdate(projectId, pickEnvFields(data))
+          setRefreshToast({ id: Date.now(), ok: true, text: t(lang, 'cardRefreshDone', { name: data?.name || projectName || '' }) })
         } catch (e) {
-          console.error('Failed to refresh project:', projectId, e)
+          setRefreshToast({ id: Date.now(), ok: false, text: t(lang, 'cardRefreshFail', { name: projectName || projectId }) })
         } finally {
           setCardRefreshing(prev => ({ ...prev, [projectId]: false }))
         }
       }
     ),
-    [applyProjectUpdate]
+    [applyProjectUpdate, lang]
   )
 
   useEffect(() => {
@@ -956,7 +957,17 @@ function App() {
       )}
 
       {refreshToast && (
-        <div key={refreshToast.id} className={`app-toast${refreshToast.ok ? '' : ' toast-error'}`} role="status">{refreshToast.text}</div>
+        <div key={refreshToast.id} className={`app-toast${refreshToast.ok ? ' toast-ok' : ' toast-error'}`} role="status">
+          <span className="toast-icon">
+            {refreshToast.ok ? (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" width="13" height="13"><polyline points="20 6 9 17 4 12" /></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" width="13" height="13"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+            )}
+          </span>
+          <span className="toast-text">{refreshToast.text}</span>
+          <button type="button" className="toast-close" onClick={() => setRefreshToast(null)} aria-label="Close notification">×</button>
+        </div>
       )}
     </div>
   )

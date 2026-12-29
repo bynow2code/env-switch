@@ -125,6 +125,8 @@ const en = {
   autoCheckUpdatesLabel: 'Check for updates on launch',
   softwareUpdateLabel: 'Software Update',
   refreshDoneToast: 'Refreshed — all projects are up to date.',
+  cardRefreshDone: 'Refreshed {name}',
+  cardRefreshFail: 'Failed to refresh {name}',
   refreshFailToast: 'Refresh failed. Please try again.'
 }
 
@@ -245,6 +247,8 @@ const zh: Record<MessageKey, string> = {
   autoCheckUpdatesLabel: '启动时检查更新',
   softwareUpdateLabel: '软件更新',
   refreshDoneToast: '刷新完成，数据已是最新',
+  cardRefreshDone: '{name} 刷新完成',
+  cardRefreshFail: '{name} 刷新失败',
   refreshFailToast: '刷新失败，请稍后重试'
 }
 

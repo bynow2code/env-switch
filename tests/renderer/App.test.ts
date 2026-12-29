@@ -247,6 +247,24 @@ describe('App component', () => {
     await waitFor(() => expect(mocks.projectsGet).toHaveBeenCalledWith('1'))
   })
 
+  it('single card refresh shows main-window success and failure toast notifications', async () => {
+    const C = await freshApp([makeProject('1', 'demo')])
+    render(h(C))
+    await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
+
+    fireEvent.click(screen.getByTitle('Refresh project'))
+    expect(await screen.findByText('Refreshed demo')).toBeTruthy()
+    expect(document.querySelector('.app-toast .toast-icon')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close notification' }))
+    expect(document.querySelector('.app-toast')).toBeNull()
+
+    mocks.projectsGet.mockRejectedValueOnce(new Error('offline'))
+    fireEvent.click(screen.getByTitle('Refresh project'))
+    expect(await screen.findByText('Failed to refresh demo')).toBeTruthy()
+    expect(document.querySelector('.app-toast.toast-error')).toBeTruthy()
+  })
+
   it('opens Settings, validates and saves interval', async () => {
     const C = await freshApp()
     render(h(C))
