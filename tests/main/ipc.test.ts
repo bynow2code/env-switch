@@ -133,10 +133,13 @@ describe('project IPC handlers', () => {
     expect(() => handlers.get(IPC_CHANNELS.PROJECT_VIEW_FILE)!(null, { id: '1', fileName: '.env.big' })).toThrow('too large')
   })
 
-  it('project:save-file writes .env and .env.xxx atomically-safe within whitelist only', () => {
+  it('project:save-file writes .env and .env.xxx within whitelist and can create missing .env', () => {
+    const statFor = (p: unknown) => String(p) === '/p'
+      ? { isDirectory: () => true, isFile: () => false, size: 0 }
+      : { isDirectory: () => false, isFile: () => true, size: 10 }
     const writeSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => {})
     vi.spyOn(fs, 'existsSync').mockReturnValue(true)
-    vi.spyOn(fs, 'statSync').mockImplementation(() => ({ isDirectory: () => false, isFile: () => true, size: 10 }) as any)
+    vi.spyOn(fs, 'statSync').mockImplementation((p: unknown) => statFor(p) as any)
 
     expect(handlers.get(IPC_CHANNELS.PROJECT_SAVE_FILE)!(null, { id: '1', fileName: '.env.prod', content: 'A=2' })).toEqual({ success: true })
     expect(writeSpy).toHaveBeenCalledWith(path.join('/p', '.env.prod'), 'A=2', 'utf-8')
@@ -146,20 +149,27 @@ describe('project IPC handlers', () => {
       expect(() => handlers.get(IPC_CHANNELS.PROJECT_SAVE_FILE)!(null, { id: '1', fileName: bad, content: 'x' })).toThrow('Invalid file name')
     }
     expect(() => handlers.get(IPC_CHANNELS.PROJECT_SAVE_FILE)!(null, { id: '1', fileName: '.env.a', content: 'x'.repeat(1024 * 1024 + 1) })).toThrow('too large')
-    expect(writeSpy).toHaveBeenCalledTimes(2)
+    // Missing .env (new project setup) is allowed to be created on Save
+    vi.spyOn(fs, 'existsSync').mockImplementation((p: unknown) => String(p) === '/p')
+    expect(handlers.get(IPC_CHANNELS.PROJECT_SAVE_FILE)!(null, { id: '1', fileName: '.env', content: 'NEW=1' })).toEqual({ success: true })
+    expect(writeSpy).toHaveBeenCalledTimes(3)
   })
 
-  it('project:save-file localizes write failure and missing file errors', () => {
+  it('project:save-file localizes write failure and non-file target errors', () => {
     vi.spyOn(fs, 'existsSync').mockReturnValue(true)
-    vi.spyOn(fs, 'statSync').mockImplementation(() => ({ isDirectory: () => false, isFile: () => true, size: 5 }) as any)
+    vi.spyOn(fs, 'statSync').mockImplementation(((p: unknown) => String(p) === '/p'
+      ? { isDirectory: () => true, isFile: () => false, size: 0 }
+      : { isDirectory: () => false, isFile: () => true, size: 5 }) as any)
     vi.spyOn(fs, 'writeFileSync').mockImplementation(() => { throw new Error('EACCES') })
     registerProjectIpc({
       ipcMain, store, projects, setupWatcher, closeWatcher, getLang: () => 'zh'
     } as never)
     expect(() => handlers.get(IPC_CHANNELS.PROJECT_SAVE_FILE)!(null, { id: '1', fileName: '.env', content: 'A=1' })).toThrow('保存文件失败: EACCES')
 
-    vi.spyOn(fs, 'existsSync').mockImplementation((p: any) => !String(p).endsWith('.env'))
-    expect(() => handlers.get(IPC_CHANNELS.PROJECT_SAVE_FILE)!(null, { id: '1', fileName: '.env', content: 'A=1' })).toThrow('.env 文件不存在')
+    vi.spyOn(fs, 'statSync').mockImplementation(((p: unknown) => String(p) === '/p'
+      ? { isDirectory: () => true, isFile: () => false, size: 0 }
+      : { isDirectory: () => false, isFile: () => false, size: 5 }) as any)
+    expect(() => handlers.get(IPC_CHANNELS.PROJECT_SAVE_FILE)!(null, { id: '1', fileName: '.env', content: 'A=1' })).toThrow('非法文件名')
   })
 
   it('project:switch delegates to project service with validation', async () => {

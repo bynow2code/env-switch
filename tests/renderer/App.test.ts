@@ -134,6 +134,31 @@ describe('App component', () => {
     await waitFor(() => expect(screen.getByText('File saved')).toBeTruthy())
   })
 
+  it('switching right compare file preserves unsaved left edits and guards dirty right with confirm', async () => {
+    const C = await freshApp([makeProject('1', 'demo')])
+    const { container } = render(h(C))
+    await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    await waitFor(() => expect(container.querySelectorAll('.compare-pane').length).toBe(2))
+
+    const leftInput = Array.from(container.querySelectorAll('.compare-pane')[0].querySelectorAll('input')).find(i => i.value === 'APP_ENV=dev') as HTMLInputElement
+    fireEvent.change(leftInput, { target: { value: 'APP_ENV=left-unsaved' } })
+
+    // Switch right comparison target via dropdown (right is clean): left draft must survive
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '.env.dev' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save .env' })).toBeTruthy())
+    await waitFor(() => expect((Array.from(container.querySelectorAll('.compare-pane')[0].querySelectorAll('input')).find(i => i.value === 'APP_ENV=left-unsaved') as HTMLInputElement)).toBeTruthy())
+
+    // Dirty right side must not switch when user declines confirm
+    const rightInput = Array.from(container.querySelectorAll('.compare-pane')[1].querySelectorAll('input')).find(i => i.value === 'APP_ENV=prod') as HTMLInputElement
+    fireEvent.change(rightInput, { target: { value: 'APP_ENV=right-draft' } })
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '.env.prod' } })
+    expect(confirmSpy).toHaveBeenCalled()
+    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('.env.dev')
+    confirmSpy.mockRestore()
+  })
+
   it('left side edits only save current .env and Enter inserts a new line', async () => {
     const C = await freshApp([makeProject('1', 'demo')])
     const { container } = render(h(C))
@@ -151,12 +176,17 @@ describe('App component', () => {
     expect(mocks.projectsSaveFile.mock.calls[0][1]).toBe('.env')
   })
 
-  it('pencil on Current bar opens comparator and preserves draft on failed save', async () => {
+  it('Compare button on Current bar opens syntax-highlighted comparator and preserves draft on failed save', async () => {
     const C = await freshApp([makeProject('1', 'demo')])
     const { container } = render(h(C))
     await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
-    fireEvent.click(screen.getByLabelText('Edit current .env: demo'))
+    // Only one action button on Current banner (no duplicate pencil)
+    expect(screen.queryByLabelText(/Edit current \.env/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
     await waitFor(() => expect(container.querySelectorAll('.compare-pane').length).toBe(2))
+    // Syntax highlight layer renders colored key/value tokens
+    expect(container.querySelectorAll('.cmp-hl .tok-key').length).toBeGreaterThan(0)
+    expect(container.querySelectorAll('.cmp-hl .tok-value').length).toBeGreaterThan(0)
     const leftPane = container.querySelectorAll('.compare-pane')[0]
     const input = Array.from(leftPane.querySelectorAll('input')).find(i => i.value === 'APP_ENV=dev') as HTMLInputElement
     fireEvent.change(input, { target: { value: 'APP_ENV=custom' } })

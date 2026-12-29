@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { projectsApi } from './api'
 import { t } from '../../shared/i18n'
 import { alignLines, toLines } from '../../shared/diff'
+import { tokenizeEnvLine } from '../../shared/envFormat'
 import { toUserMessage } from './utils/toUserMessage'
 
 /**
@@ -38,7 +39,11 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
   const leftInputRefs = useRef(/** @type {(HTMLInputElement | null)[]} */ ([]))
   const rightInputRefs = useRef(/** @type {(HTMLInputElement | null)[]} */ ([]))
 
-  const loadCompare = async (/** @type {string} */ rightName) => {
+  /**
+   * @param {string} rightName
+   * @param {boolean} [keepLeft] 切换右侧对比文件时保留左侧未保存编辑
+   */
+  const loadCompare = async (rightName, keepLeft = false) => {
     setLoading(true)
     setLoadError('')
     setErrorSide(null)
@@ -46,9 +51,11 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
       const d = await projectsApi.viewFile(projectId, rightName)
       const l = toLines(d.currentContent)
       const r = toLines(d.content)
-      setLeftLines(l)
+      if (!keepLeft) {
+        setLeftLines(l)
+        setSavedLeft(l.join('\n'))
+      }
       setRightLines(r)
-      setSavedLeft(l.join('\n'))
       setSavedRight(r.join('\n'))
     } catch (e) {
       setLoadError(toUserMessage(e))
@@ -74,7 +81,7 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
     if (next === rightFile) return
     if (rightDirty && !window.confirm(tr('confirmDiscardSwitch'))) return
     setRightFile(next)
-    void loadCompare(next)
+    void loadCompare(next, true)
   }
 
   const saveSide = async (/** @type {'left' | 'right'} */ side) => {
@@ -215,15 +222,28 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
             ) : (
               <div key={rowIdx} className={`cmp-row ${rowKind}`}>
                 <span className="cmp-lno">{isLeft ? r.lNo : r.rNo}</span>
-                <input
-                  ref={el => { (isLeft ? leftInputRefs : rightInputRefs).current[idx] = el }}
-                  className="cmp-input"
-                  value={val ?? ''}
-                  spellCheck={false}
-                  onChange={e => editLine(side, idx, e.target.value)}
-                  onKeyDown={e => onLineKeyDown(side, idx, e)}
-                  onPaste={e => onLinePaste(side, idx, e)}
-                />
+                <div className="cmp-editor">
+                  <div className="cmp-hl" aria-hidden="true">
+                    <code>
+                      {tokenizeEnvLine(val ?? '').map((tk, ti) => (
+                        <span key={ti} className={`tok-${tk.type}`}>{tk.text}</span>
+                      ))}
+                    </code>
+                  </div>
+                  <input
+                    ref={el => { (isLeft ? leftInputRefs : rightInputRefs).current[idx] = el }}
+                    className="cmp-input"
+                    value={val ?? ''}
+                    spellCheck={false}
+                    onChange={e => editLine(side, idx, e.target.value)}
+                    onScroll={e => {
+                      const hl = e.currentTarget.parentElement?.querySelector('.cmp-hl')
+                      if (hl) hl.scrollLeft = e.currentTarget.scrollLeft
+                    }}
+                    onKeyDown={e => onLineKeyDown(side, idx, e)}
+                    onPaste={e => onLinePaste(side, idx, e)}
+                  />
+                </div>
               </div>
             )
           })}

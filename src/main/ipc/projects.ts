@@ -124,8 +124,11 @@ export function registerProjectIpc(deps: ProjectIpcDeps): void {
       throw new Error(t(lang(), 'fileTooLarge'))
     }
     const fp = path.join(p.dir, fileName)
-    if (!fs.existsSync(fp) || !fs.statSync(fp).isFile()) {
-      throw new Error(t(lang(), 'fileNotFound', { file: fileName }))
+    if (!fs.existsSync(p.dir) || !fs.statSync(p.dir).isDirectory()) {
+      throw new Error(tr('dirNotFound'))
+    }
+    if (fs.existsSync(fp) && !fs.statSync(fp).isFile()) {
+      throw new Error(t(lang(), 'invalidFileName'))
     }
     try {
       fs.writeFileSync(fp, content, 'utf-8')

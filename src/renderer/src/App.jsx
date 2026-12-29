@@ -188,28 +188,34 @@ function ProjectCardView({
       </div>
 
       <div className="env-current">
-        <span className="env-label">{t(lang, 'currentLabel')}</span>
-        <span className="env-pair">
-          <span className="env-k">APP_NAME</span>
-          <span className="env-value env-badge">{project.appName || <em>{t(lang, 'notSet')}</em>}</span>
-        </span>
-        <span className="env-pair">
-          <span className="env-k">APP_ENV</span>
-          <span className="env-value env-badge">
-            {project.appEnv || <em>{t(lang, 'notSet')}</em>}
+        <div className="env-current-head">
+          <span className="env-current-badge" title=".env">
+            <span className="env-live-dot" />
+            <span className="env-current-filename">.env</span>
           </span>
-        </span>
-        <button
-          type="button"
-          className="btn-edit-current"
-          onClick={() => onViewFile(project.id, project.envFiles[0] || '.env')}
-          title={t(lang, 'viewCurrentEnvTitle')}
-          aria-label={`${t(lang, 'viewCurrentEnvTitle')}: ${project.name}`}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="13" height="13">
-            <path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-          </svg>
-        </button>
+          <div className="env-current-actions">
+            <button
+              type="button"
+              className="btn-compare-current"
+              onClick={() => onViewFile(project.id, project.activeEnvFile && project.activeEnvFile !== '.env' ? project.activeEnvFile : (project.envFiles[0] || '.env'))}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" width="12" height="12">
+                <path d="M8 3 4 7l4 4" /><path d="M4 7h16" /><path d="m16 21 4-4-4-4" /><path d="M20 17H4" />
+              </svg>
+              <span>{t(lang, 'compareBtnShort')}</span>
+            </button>
+          </div>
+        </div>
+        <div className="env-current-values">
+          <div className="env-stat env-stat-name">
+            <span className="env-stat-cap">APP_NAME</span>
+            <span className="env-stat-text">{project.appName || <em>{t(lang, 'notSet')}</em>}</span>
+          </div>
+          <div className="env-stat">
+            <span className="env-stat-cap">APP_ENV</span>
+            <span className="env-stat-pill">{project.appEnv || <em>{t(lang, 'notSet')}</em>}</span>
+          </div>
+        </div>
       </div>
 
       {project.envFiles.length > 0 && (
