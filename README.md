@@ -1,123 +1,123 @@
 # EnvSwitch
 
-> 语言 / Language: [简体中文](README.md) · [English](README_EN.md)
+> Language: **English** · [简体中文](README_CN.md)
 
-> 一个帮你**集中管理、随手切换多个项目 `.env` 环境配置**的桌面小工具。把零散在各项目目录里的 `.env.xxx` 收进一个窗口，点一下就把对应配置覆盖到 `.env`，不用再手动翻文件、复制粘贴还容易敲错。
+**One-click switching for your project's environment settings.** EnvSwitch puts all of a project's `.env` settings files into one clean window, so you can switch between local, test, and live settings with a single click — no folders to dig through, no copy-pasting by hand.
 
 ---
 
-## 这是什么，解决什么问题
+## Is this for you?
 
-日常开发中，我们手里的项目越来越多，每个项目目录下都有一堆 `.env` / `.env.development` / `.env.production` / `.env.staging`……
+**EnvSwitch is a good fit if:**
+- Your project folder has files like `.env.development`, `.env.local`, `.env.staging`, or `.env.production` and you switch between them often.
+- You are tired of opening files and copy-pasting settings, or typing copy commands in a terminal.
+- You have ever worried about overwriting the wrong settings, or forgetting which version is currently in `.env`.
+- You manage several projects and want all of their settings in one place on your Windows, Mac, or Linux computer (including projects inside WSL on Windows).
 
-- 记不住哪个文件对应哪个环境，改之前还要先备份原 `.env`；
-- 复制粘贴切换配置，稍不注意就漏改、改错，甚至把生产配置贴到本地；
-- 多项目之间来回切，终端里 `cp` 来 `cp` 去，效率低还容易串。
+**You probably don't need it if:**
+- Each project only has one settings file that never changes.
+- You only edit settings once in a while and don't mind doing it by hand.
 
-EnvSwitch 把这些 `.env` 集中管起来：
+> **One thing to know before you start:** Switching replaces the contents of `.env` with the file you picked, **without making a backup of the old `.env` first**. Keep your own copy of important settings (or save them as another `.env.xxx` file in the same folder) so nothing important is ever lost.
 
-- **不用翻目录、不用手敲命令**：所有环境文件都在一个窗口里，点一下就把 `.env.xxx` 覆盖到 `.env`，实时生效。
-- **不怕改错**：界面列出项目的全部 `.env.xxx`，切换前一目了然；原 `.env` 内容会被覆盖，重要配置建议先备份。
-- **实时可见**：用 chokidar 监控 `.env` 变化，配合 Electron IPC 实时推送到界面，文件被外部改了也能立刻看到。
-- **多项目集中管理**：多个项目目录一起管理，卡片拖拽排序，顺序自动持久化。
+## What you can do with it
 
-简单说，它是一个**给 `.env` 用的「切换器 + 管理器」**，让重复性的环境切换变成点点鼠标的事。
+| Feature | How it helps you |
+|---------|-----------------|
+| 📁 **Everything on one screen** | Add as many project folders as you want. Each project gets its own card showing the name and environment currently in use. |
+| ⚡ **Switch with one click** | Every config file in the folder is listed by name. Click the arrow button next to one and it becomes your project's active `.env` right away. |
+| 🟢 **Always know what's in use** | A green highlight and an **Active** badge mark the file that matches your current `.env`. If you edited `.env` by hand so it no longer matches any file, no badge is shown — so what you see is always honest. |
+| 🔁 **Re-apply any time** | Switch buttons stay available even on the active row. If that config file changed outside EnvSwitch, one click applies the latest version again. |
+| 👀 **Keeps itself up to date** | Edit a settings file in another app and EnvSwitch refreshes the card for you. Want it right now? Click the refresh button on one card or the refresh-all button at the top. |
+| 🐧 **Works with WSL on Windows** | You can add project folders stored inside WSL just like normal folders. EnvSwitch checks them for changes regularly (every 10 seconds by default, adjustable in **Settings**). |
+| ↔️ **Arrange cards your way** | Drag the `⠿` handle on any card to put your most-used projects first. The order is remembered next time you open the app. |
+| 🛡️ **Removing is safe** | Clicking **Remove** only takes a project off your EnvSwitch list. It **never deletes any files** in your project folder. |
+| 🔄 **Updates built in** | New versions can be downloaded and installed from inside the app with two clicks — no need to hunt for the latest download page. |
 
-## 核心功能
+## Download and install
 
-| 功能 | 说明 |
-|------|------|
-| 📁 **多项目管理** | 添加多个项目目录，集中管理所有项目的环境配置 |
-| ⚡ **一键切换环境** | 列出项目下的 `.env.xxx` 文件，点击即将对应配置覆盖到 `.env` |
-| 👀 **实时监控** | 本地路径基于 chokidar、WSL 路径用定时轮询兜底，配合 Electron IPC 把 `.env` 变化实时推送到界面 |
-| ↔️ **拖拽排序** | 支持拖拽调整项目卡片顺序，排序结果自动持久化 |
-| 🟢 **当前在用配置高亮** | 实时 md5 比对 `.env` 与各 `.env.xxx`，命中行高亮（浅绿底 + 左绿条）并显示「使用中」胶囊；切换按钮常驻，可随时一键重新套用 |
-| 🔃 **手动刷新数据** | 头部「刷新数据」按钮手动重新拉取所有项目，覆盖 WSL 等无法自动监听变化的场景 |
-| ⚙️ **设置** | 头部「Settings」图标按钮打开设置弹窗，可调整 WSL 轮询间隔等 |
-| 🐧 **WSL 支持** | 兼容 Windows Subsystem for Linux 路径（`\\wsl.localhost\Ubuntu\...`） |
-| 🖥️ **桌面应用** | Electron 打包，Windows / macOS 独立运行，无需常开终端 |
-| 🔄 **自动更新** | 打包版本可检查 GitHub Release 上的新版本，更新日志按 Release 风格展示 |
-| 🔒 **IPC 直连 + 单实例** | 渲染层通过 IPC 与主进程通信，配合单实例锁避免多实例串台 |
-| ℹ️ **应用信息** | 头部「App info」图标按钮打开关于弹窗，展示版本、运行模式、数据/日志路径与源码地址 |
+Go to the **[Releases page](https://github.com/bynow2code/env-switch/releases)** and download the file for your computer:
 
-## 怎么用
+- **Windows 10 / 11**
+  - Download the `.exe` installer and double-click it.
+  - If a blue Windows SmartScreen warning appears, click **More info → Run anyway** (this happens because the app isn't bought a commercial signing certificate).
+- **Mac (macOS)**
+  - Choose `arm64` if you have an M-series chip (M1/M2/M3/M4…), or `x64` if you have an Intel chip. (Not sure? Click the Apple menu at the top-left → **About This Mac**.)
+  - Download the `.dmg` file, open it, and drag **EnvSwitch** into your **Applications** folder.
+  - On the very first launch, **right-click EnvSwitch in Finder and choose Open**, then confirm. This one-time step is needed because the app is not signed by an Apple Developer account.
+- **Linux**
+  - Pick **AppImage** if you want to run it straight away without installing (if double-clicking doesn't open it, right-click the file → **Properties → Permissions** and allow running it as a program).
+  - Pick **.deb** if you're on Debian or Ubuntu and prefer installing it normally (double-click and open with your software installer).
 
-### 1. 安装
+## How to use
 
-- **使用发布版**：到 GitHub Releases 下载安装包。
-  - **Windows**：下载 `.exe`（NSIS 安装包）双击安装。
-  - **macOS**：下载 `.dmg`（同时提供 Intel 与 Apple Silicon 版本）。
-  - **Linux**：下载 `.AppImage`（免安装）或 `.deb`（Debian/Ubuntu 系）。
-- **从源码构建（开发者）**：环境要求 Node.js >= 22.12、npm >= 10。
-  ```bash
-  npm install
-  npm run electron-build        # 构建 Windows 安装包
-  # 或（需在 macOS 环境下）
-  npm run electron-build-mac    # 构建 macOS dmg + zip
-  # 或（Linux）
-  npm run electron-build-linux  # 构建 AppImage + deb
-  ```
-- **本地开发调试**：以 Electron 窗口直接运行（electron-vite 三进程）。
-  ```bash
-  npm run electron-dev
-  ```
-  它会自动生成图标、构建三进程并启动 Electron 窗口，渲染层通过 IPC 与主进程通信。
+The app's interface is in English; the English labels below match what you see on screen.
 
-### 2. 添加项目
+### 1. Add your projects
 
-1. 点击右上角 **"+ 添加项目"** 按钮
-2. 输入项目的根目录路径（需包含 `.env` 文件），支持本地路径和 WSL 路径
-3. 点击确定
+1. Click the **`+`** button at the top-right (**Add project**).
+2. In the **Add Project** window, click **Browse…** and select your project's folder — no need to type a path by hand. (Or paste the path if you prefer, including a WSL path like `\\wsl.localhost\Ubuntu\home\you\my-app`.)
+3. Click **Add**.
 
-### 3. 切换环境
+Good to know:
+- Pick the main project folder — the one that directly holds the `.env` files.
+- Each folder can only be added once. If the folder can't be found or is already in your list, the window tells you right there.
+- All `.env.xxx` files in the folder are listed, except `.env` itself and the `.env.example` template file.
 
-1. 项目卡片会显示当前 `.env` 中的 `APP_NAME` 和 `APP_ENV`
-2. 在"环境配置切换"区域：
-   - **当前正在用的配置**会高亮（浅绿底 + 左侧绿条）并显示绿色「使用中」胶囊——判定依据是 `.env` 与该 `.env.xxx` 内容 md5 完全一致（切换是逐字节拷贝，注释 / 引号 / 末尾空行都不影响），所以"真正套用中"哪一份一目了然。若多个 `.env.xxx` 内容完全相同（md5 都相等），则以你**最近一次切换到的那个文件**为准高亮（用持久化的上次切换名打破平局，避免多个相同文件随机高亮）；若 `.env` 与所有源文件都不一样，则不高亮任何行（诚实显示"未关联"）。
-   - 点击任意 `.env.xxx` 旁的 **"切换" / "重新套用"** 按钮，即把该文件内容覆盖写入 `.env`；切换按钮在每一行都常驻，方便随时重新套用（例如源文件被外部改动后）。
-3. 该配置文件的内容将被复制到 `.env`，界面实时更新
+### 2. Switch your settings
 
-### 4. 排序与删除
+- On each card, the **Current** section shows what's in `.env` right now: `APP_NAME` (project/app name) and `APP_ENV` (environment name). **Not set** means that item isn't written in `.env`.
+- Look through the rows below it — each row is one of your config files (for example `.env.local`, `.env.prod`).
+- Click the **arrow button →** on the row you want. EnvSwitch copies that file's settings into `.env`, and the card updates immediately.
+- **About the green Active badge:**
+  - It appears only when `.env` and that config file have **exactly the same content**. Even a tiny manual edit to `.env` makes them different, so the badge disappears — a reminder that your current `.env` has custom changes.
+  - If two files have identical content, the one you switched to last is shown as **Active**.
 
-- **拖拽排序**：按住拖拽手柄（⠿）拖动项目卡片调整顺序
-- **删除项目**：点击卡片右上角的"删除"按钮移除项目
+### 3. Everyday card actions
 
-### 5. 检查更新
+- **Copy folder location:** Click **Path** on a card header (it turns into **Copied** for a moment).
+- **Refresh:** Click the small circular-arrow icon on a card to refresh just that project, or the refresh icon at the top (**Refresh projects**) for all projects.
+- **Reorder cards:** Hold and drag the **`⠿`** symbol to move a card up or down in priority.
+- **Remove from list:** Click **Remove**, then confirm in **Remove Project**. Your real files stay safe on your computer.
 
-- 窗口头部「检查更新」按钮（升级箭头图标）可手动触发版本检查，发现新版本会弹窗提示下载安装。
-- 仅**打包版本**会真正连接 GitHub Releases；开发模式（未打包）下检查会提示 "Running in dev mode"，不会联网。
-- 平台差异：Windows 走 electron-updater（NSIS 流程，未签名可用）；macOS 因个人发布无 Apple 签名，采用**自研更新器**——直接下载 GitHub Release 的 zip、`ditto` 解压、后台脚本替换 `.app` 并去除 quarantine 标记，从而无需签名即可完成更新（绕开 electron-updater 在 macOS 上对运行 App 代码签名的强制校验，避免出现 `Could not get code signature for running application` 报错）。
+### 4. Settings (gear icon)
 
-### 6. 查看应用信息（App Info）
+Click the **gear icon** (**Settings**) at the top-right to change how often EnvSwitch checks WSL folders for changes (**WSL auto-check interval (ms)**). The default `10000` (10 seconds) works well for most people — lower means checking more often, higher means checking less often. Click **Save** when done.
 
-- 窗口头部「App info」图标按钮打开关于弹窗。
-- 可查看：当前版本号、运行模式（Development / Production）、数据文件与日志文件的完整路径（带 Copy 按钮方便复制），以及源码仓库链接。
-- 点击「Source」的 GitHub 链接会在系统默认浏览器中打开；排查问题时，路径与版本信息可直接定位数据目录与日志目录。
+### 5. Update to a newer version
 
-## 支持平台
+1. Click the **circle-with-up-arrow icon** (**Check for updates**) at the top-right.
+2. If a new version is available, click **Download & Update** and wait for the download to finish.
+3. Click **Restart & Update**. EnvSwitch closes, installs the update, and opens again.
 
-| 平台 | 状态 | 说明 |
-|------|------|------|
-| Windows 10/11 | ✅ | NSIS 安装包（`.exe`） |
-| macOS（Intel） | ✅ | `.dmg` / `.zip` |
-| macOS（Apple Silicon） | ✅ | `.dmg` / `.zip` |
-| Linux | ✅ | AppImage（免安装）/ `.deb`（Debian/Ubuntu 系） |
+Notes for different systems:
+- On **Linux `.deb`** installs, your computer may ask for your password to allow the update.
+- On **macOS**, keep EnvSwitch in your **Applications** folder. If it's somewhere else, the app will open the download page so you can drag the new version in yourself.
 
-## 常见问题
+### 6. Where is my information saved?
 
-**Q：数据存在哪？**
-- 桌面应用（打包或 `npm run electron-dev`）：数据在 Electron 用户数据目录 `app.getPath('userData')/data/data.json`。
-- 卸载或重装桌面应用前，请按需备份该目录。
+Your added projects and their order are saved automatically when you close the app. If you ever want to back them up or send logs to the author for help, click the **info icon** (**App info**) at the top-right — you'll find your version number and **Data File** / **Log File** locations with **Copy** buttons next to them.
 
-**Q：切换环境会破坏原 `.env` 吗？**
-会。切换是把选中 `.env.xxx` 的内容**覆盖写入** `.env`，原 `.env` 内容会被替换。重要配置请在切换前自行备份，或先复制一份 `.env.backup`。
+## Supported computers
 
-**Q：明明改了 `.env`，界面没更新？**
-- 本地项目路径：界面通过 chokidar 实时监控 `.env` 变化并实时推送。
-- WSL 路径（`\\wsl.localhost\...`）：chokidar 不可靠，已改为**定时轮询兜底**（默认每 10 秒列举并重算 md5，可在设置中调整为 500ms–1 分钟），变化会在下次轮询时自动刷新；若仍想立即刷新，点头部「刷新数据」按钮即可手动拉取全部项目。
+- **Windows 10 / 11** (64-bit)
+- **macOS** (Apple Silicon M-series and Intel Macs)
+- **Linux** (64-bit, AppImage or Debian/Ubuntu `.deb`)
 
-**Q：自动更新提示 dev mode / 连不上？**
-自动更新只在**打包版本**生效，更新源为 GitHub Releases（仓库 `bynow2code/env-switch`）。开发模式仅显示提示，不会联网；若仓库为私有，需在更新源配置中提供 token。
+## Common questions
 
-**Q：端口被占用 / 打开多个窗口串台？**
-桌面应用（打包 / `electron-dev`）的后端监听 `0` 号端口，由操作系统分配唯一空闲端口，且应用启用单实例锁：第二个启动的实例会聚焦已有窗口，不会另起后端，从根本上避免端口争抢与串台。
+**Will switching lose the settings I have in `.env` right now?**
+Yes — it overwrites `.env`. Before you start, keep a spare copy of your current `.env`, or rename a copy to something like `.env.my-backup` in the same folder so it shows up in EnvSwitch as a row you can switch back to at any time.
+
+**Why did the green Active badge disappear?**
+Because `.env` was changed by hand so its content no longer matches that file exactly. That's normal — it simply means `.env` currently has your custom edits. Click the arrow on any config row whenever you want to go back to a clean version.
+
+**Does Remove delete my project from my computer?**
+Never. It only removes the card from EnvSwitch. Your folder and all its files stay exactly where they are.
+
+**Why is WSL taking a few seconds to notice my changes?**
+Changes inside WSL folders are checked on a timer rather than instantly (every 10 seconds by default). Click **Refresh project** on that card if you want to check immediately.
+
+## License
+
+Free and open source under the [MIT License](LICENSE).
