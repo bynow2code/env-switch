@@ -37,7 +37,7 @@
 
 ## Download and install
 
-Go to the **[Releases page](https://github.com/bynow2code/env-switch/releases)** and download the file for your computer:
+Go to the **[Releases page](https://github.com/bynow2code/envswitch/releases)** and download the file for your computer:
 
 - **Windows 10 / 11**
   - Download the `.exe` installer and double-click it.

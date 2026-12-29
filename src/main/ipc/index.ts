@@ -40,7 +40,7 @@ export function registerIpc(deps: RegisterIpcDeps): void {
     isDev: !app.isPackaged,
     dataFilePath,
     logFilePath,
-    repoUrl: 'https://github.com/bynow2code/env-switch',
+    repoUrl: 'https://github.com/bynow2code/envswitch',
     locale: app.getLocale()
   })
 

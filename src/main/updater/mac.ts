@@ -23,7 +23,7 @@ import {
   decideMacUpdateAction
 } from './version'
 
-const REPO = 'bynow2code/env-switch'
+const REPO = 'bynow2code/envswitch'
 const WORK_DIR_PREFIX = 'envswitch-update-'
 const FETCH_TIMEOUT_MS = 15000
 const DOWNLOAD_IDLE_TIMEOUT_MS = 30000

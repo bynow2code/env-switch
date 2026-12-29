@@ -37,7 +37,7 @@
 
 ## 下载与安装
 
-打开 **[GitHub Releases 下载页](https://github.com/bynow2code/env-switch/releases)**，按你的电脑选一个文件下载：
+打开 **[GitHub Releases 下载页](https://github.com/bynow2code/envswitch/releases)**，按你的电脑选一个文件下载：
 
 - **Windows 10 / 11**
   - 下载 `.exe` 安装包，双击安装。

@@ -58,5 +58,5 @@ nsis:
 publish:
   provider: github
   owner: bynow2code
-  repo: env-switch
+  repo: envswitch
   releaseType: release

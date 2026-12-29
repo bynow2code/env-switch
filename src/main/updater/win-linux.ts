@@ -14,7 +14,7 @@ import { withTimeout } from './net'
 import { resolveSystemdRunPath, planRelaunch } from './linuxRelaunch'
 
 const GH_OWNER = 'bynow2code'
-const GH_REPO = 'env-switch'
+const GH_REPO = 'envswitch'
 
 export interface UpdaterCommonDeps {
   ipcMain: IpcMain
@@ -58,7 +58,7 @@ export function registerWinLinuxUpdater(deps: UpdaterCommonDeps & { isAppImage?:
   autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.setFeedURL({ provider: 'github', owner: GH_OWNER, repo: GH_REPO })
-  log('[UPDATE] feedURL 已设置: provider=github, owner=bynow2code, repo=env-switch')
+  log('[UPDATE] feedURL 已设置: provider=github, owner=bynow2code, repo=envswitch')
 
   autoUpdater.on('checking-for-update', () => { log('[UPDATE] checking-for-update'); send({ type: 'checking' }) })
   autoUpdater.on('update-available', (info: any) => {

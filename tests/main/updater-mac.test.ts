@@ -137,7 +137,7 @@ describe('mac updater (aligned with easy-ops, sha512 verification)', () => {
     ok: true, status: 200,
     json: async () => ({
       tag_name: 'v2.0.0',
-      html_url: 'https://github.com/bynow2code/env-switch/releases/tag/v2.0.0',
+      html_url: 'https://github.com/bynow2code/envswitch/releases/tag/v2.0.0',
       assets: [
         { name: `EnvSwitch-2.0.0-x64.zip`, browser_download_url: 'https://dl/x64.zip' },
         { name: 'latest-mac.yml', browser_download_url: 'https://dl/latest-mac.yml' }

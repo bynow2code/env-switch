@@ -96,7 +96,7 @@ describe('win-linux updater (aligned with easy-ops)', () => {
     const { deps, send } = makeDeps('win32')
     Object.defineProperty(process, 'platform', { value: 'win32' })
     registerWinLinuxUpdater(deps)
-    expect(mocks.autoUpdater.setFeedURL).toHaveBeenCalledWith({ provider: 'github', owner: 'bynow2code', repo: 'env-switch' })
+    expect(mocks.autoUpdater.setFeedURL).toHaveBeenCalledWith({ provider: 'github', owner: 'bynow2code', repo: 'envswitch' })
     expect(mocks.autoUpdater.autoDownload).toBe(false)
 
     mocks.autoUpdater.emit('checking-for-update')
