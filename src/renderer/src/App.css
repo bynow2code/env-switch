@@ -1218,31 +1218,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   color: var(--blue-text);
 }
 
-.env-current-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.btn-compare-current {
-  height: 24px;
-  padding: 0 11px;
-  border: none;
-  border-radius: 6px;
-  background: var(--blue-tint);
-  color: var(--blue-text);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 24px;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.btn-compare-current:hover {
-  background: var(--accent);
-  color: #ffffff;
-}
-
 .env-current-values {
   display: flex;
   align-items: flex-end;

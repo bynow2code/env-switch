@@ -29,7 +29,7 @@
 | 📁 **Everything on one screen** | Add as many project folders as you want. Each project gets its own card showing its name and what's currently inside `.env`. |
 | 🔍 **Compare and edit side by side** | Like comparing files in PhpStorm: **current `.env` on the left, a chosen `.env.xxx` on the right**, with code coloring and differences lined up in red and green. Edit either side directly and click **Save** on that side to write it to disk. Arrows between the two panes copy a single difference block left or right; **Copy all to left / Copy all to right** at the top overwrite a whole side (still only after you click Save). |
 | ⚡ **Switch with one click** | Click the arrow button next to any config file and its contents become your project's `.env` right away. |
-| 🟢 **Always know which profile you picked** | A green highlight and an **In use** badge mark the environment file you last switched to. (It tells you which profile is selected — if you later edit `.env` by hand, click **Compare** to see how it differs.) |
+| 🟢 **Always know which profile you picked** | A green highlight and an **In use** badge mark the environment file you last switched to. (It tells you which profile is selected — if you later edit `.env` by hand, click the eye icon on a row to see how it differs.) |
 | 🔁 **Re-apply any time** | Switch buttons stay clickable on the row marked **In use**, too. If that config file changed outside EnvSwitch, one click applies it again. |
 | 🏷️ **Rename cards without touching folders** | Click a project's name to give its card a friendlier label (up to 20 characters, no duplicates). The real folder name on disk stays unchanged. |
 | 🙈 **Hide files you don't want to see** | By default `.env.example` is hidden. You can change the global exclusion list in **Settings**, or click the small funnel icon on a card to add extra rules just for that project. |
@@ -116,13 +116,11 @@ Good to know:
 - On each card, the **`.env`** panel at the top shows `APP_NAME` (application name) and `APP_ENV` (environment name) read from your current `.env`. **Not set** means that item isn't written in `.env`.
 - Below it, each row is one of your config files (for example `.env.local`, `.env.dev`, `.env.test`).
 - Click the **arrow button →** on the row you want. EnvSwitch copies that file's settings into `.env`, marks that row green with **In use**, and shows a brief confirmation at the top of the window.
-- **In use** remembers the profile you last switched to (and survives restarting the app). It does not check whether `.env` has since been edited by hand — use **Compare** whenever you want to see the real line-by-line difference.
+- **In use** remembers the profile you last switched to (and survives restarting the app). It does not check whether `.env` has since been edited by hand — click the eye icon on a config row whenever you want to see the real line-by-line difference.
 
 ### 3. Compare and edit side by side
 
-There are two ways to open the **Compare & Edit** window:
-- Click the **eye icon** on any `.env.xxx` row to compare `.env` with that file, or
-- Click **Compare** at the top-right of the `.env` panel (it opens your currently selected profile, or the first one in the list).
+Click the **eye icon** on the `.env.xxx` row you want to compare to open the **Compare & Edit** window (left is current `.env`, right is that row's file).
 
 Inside the comparison window:
 - **Left side** is always your current `.env`. **Right side** is the selected `.env.xxx` — switch it any time using the dropdown in the right pane's header.
@@ -180,7 +178,7 @@ Yes — it overwrites `.env`. Before you start, keep a spare copy of your curren
 You haven't switched profiles on that card yet (for example right after first adding the folder). Click the arrow on whichever config you want to use and the badge will appear. If you rename or exclude that file later, the badge may also not be shown on the list.
 
 **Why does a file still say "In use" after I edited `.env` by hand?**
-**In use** records which config profile you last selected, not whether `.env` still matches it byte for byte. Click **Compare** (or the eye icon on any row) to see the actual differences, and click the arrow to re-apply a clean copy if you want to overwrite your manual edits.
+**In use** records which config profile you last selected, not whether `.env` still matches it byte for byte. Click the **eye icon** on that row to see the actual differences, and click the arrow to re-apply a clean copy if you want to overwrite your manual edits.
 
 **Does Remove delete my project from my computer?**
 Never. It only removes the card from EnvSwitch. Your folder and all its files stay exactly where they are.

@@ -146,7 +146,7 @@ describe('App component', () => {
     const C = await freshApp([makeProject('1', 'demo')])
     const { container } = render(h(C))
     await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    fireEvent.click(screen.getByLabelText('View config: .env.dev'))
     await waitFor(() => expect(container.querySelectorAll('.compare-pane').length).toBe(2))
 
     const leftInput = Array.from(container.querySelectorAll('.compare-pane')[0].querySelectorAll('input')).find(i => i.value === 'APP_ENV=dev') as HTMLInputElement
@@ -186,13 +186,14 @@ describe('App component', () => {
     expect(mocks.projectsSaveFile.mock.calls[0][1]).toBe('.env')
   })
 
-  it('Compare button on Current bar opens syntax-highlighted comparator and preserves draft on failed save', async () => {
+  it('Row eye icon opens syntax-highlighted comparator and preserves draft on failed save', async () => {
     const C = await freshApp([makeProject('1', 'demo')])
     const { container } = render(h(C))
     await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
-    // Only one action button on Current banner (no duplicate pencil)
+    // Current banner has no extra Compare action button; comparison opens via row eye icon
+    expect(container.querySelector('.env-current-head')?.querySelector('button')).toBeNull()
     expect(screen.queryByLabelText(/Edit current \.env/)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    fireEvent.click(screen.getByLabelText('View config: .env.dev'))
     await waitFor(() => expect(container.querySelectorAll('.compare-pane').length).toBe(2))
     // Syntax highlight layer renders colored key/value tokens
     expect(container.querySelectorAll('.cmp-hl .tok-key').length).toBeGreaterThan(0)
@@ -316,7 +317,7 @@ describe('App component', () => {
     expect(document.querySelector('.app-toast.toast-error')).toBeTruthy()
   })
 
-  it('has a single pure-text compare button and JetBrains-style per-block merge arrows that only apply on Save', async () => {
+  it('opens comparator via row eye icon without banner Compare button and per-block merge arrows only apply on Save', async () => {
     const C = await freshApp([makeProject('1', 'demo')])
     mocks.projectsViewFile.mockResolvedValue({
       fileName: '.env.prod',
@@ -326,9 +327,8 @@ describe('App component', () => {
     const { container } = render(h(C))
     await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
 
-    const bannerCompare = screen.getByRole('button', { name: 'Compare' })
-    expect(bannerCompare.querySelector('svg')).toBeNull()
-    fireEvent.click(bannerCompare)
+    expect(screen.queryByRole('button', { name: 'Compare' })).toBeNull()
+    fireEvent.click(screen.getByLabelText('View config: .env.dev'))
     await waitFor(() => expect(container.querySelectorAll('.compare-pane').length).toBe(2))
     expect(container.querySelectorAll('.merge-btn').length).toBe(4) // 2 hunks x 2 arrows
 
@@ -391,7 +391,7 @@ describe('App component', () => {
     })
     render(h(C))
     await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    fireEvent.click(screen.getByLabelText('View config: .env.dev'))
     await waitFor(() => expect(screen.getByText('Copy all to right')).toBeTruthy())
 
     const toRight = screen.getByText('Copy all to right') as HTMLButtonElement
@@ -510,7 +510,7 @@ describe('App component', () => {
     const C = await freshApp([makeProject('1', 'demo')])
     render(h(C))
     await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    fireEvent.click(screen.getByLabelText('View config: .env.dev'))
     await waitFor(() => expect(screen.getByText('Compare & Edit')).toBeTruthy())
 
     // Dirty the left side -> Escape triggers confirm; declining keeps modal open
@@ -598,7 +598,7 @@ describe('App component', () => {
     mocks.projectsViewFile.mockResolvedValue({ fileName: '.env.prod', content: '', currentContent: '' })
     const { container } = render(h(C))
     await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    fireEvent.click(screen.getByLabelText('View config: .env.dev'))
     await waitFor(() => expect(document.querySelectorAll('.compare-pane')[0].querySelectorAll('input').length).toBeGreaterThanOrEqual(1))
     const firstInput = document.querySelectorAll('.compare-pane')[0].querySelector('input') as HTMLInputElement
     fireEvent.change(firstInput, { target: { value: 'FIRST=1' } })

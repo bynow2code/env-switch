@@ -217,15 +217,6 @@ function ProjectCardView({
             <span className="env-live-dot" />
             <span className="env-current-filename">.env</span>
           </span>
-          <div className="env-current-actions">
-            <button
-              type="button"
-              className="btn-compare-current"
-              onClick={() => onViewFile(project.id, project.activeEnvFile && project.activeEnvFile !== '.env' ? project.activeEnvFile : (project.envFiles[0] || '.env'))}
-            >
-              {t(lang, 'compareBtnShort')}
-            </button>
-          </div>
         </div>
         <div className="env-current-values">
           <div className="env-stat env-stat-name">
