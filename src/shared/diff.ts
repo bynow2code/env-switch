@@ -73,3 +73,46 @@ export function alignLines(leftLines: string[], rightLines: string[]): SideRow[]
   flush()
   return rows
 }
+
+export interface DiffHunk {
+  rowStart: number
+  rowEnd: number
+  lStart: number
+  lEnd: number
+  rStart: number
+  rEnd: number
+}
+
+/** 把对齐结果中连续的不相等行归为一个差异块（JetBrains diff hunk），记录各自文件行切片范围。 */
+export function computeHunks(leftLines: string[], rightLines: string[]): DiffHunk[] {
+  const rows = alignLines(leftLines, rightLines)
+  const hunks: DiffHunk[] = []
+  let cur: DiffHunk | null = null
+  let lc = 0
+  let rc = 0
+  const flush = (): void => { if (cur) { hunks.push(cur); cur = null } }
+  rows.forEach((row, idx) => {
+    if (row.left === row.right) {
+      flush()
+      lc++
+      rc++
+    } else {
+      if (!cur) cur = { rowStart: idx, rowEnd: idx + 1, lStart: lc, lEnd: lc, rStart: rc, rEnd: rc }
+      if (row.left !== null) { lc++; cur.lEnd = lc }
+      if (row.right !== null) { rc++; cur.rEnd = rc }
+      cur.rowEnd = idx + 1
+    }
+  })
+  flush()
+  return hunks
+}
+
+/** 用左侧差异块覆盖右侧对应行范围，返回新的右侧行数组。 */
+export function applyHunkLeftToRight(leftLines: string[], rightLines: string[], h: DiffHunk): string[] {
+  return [...rightLines.slice(0, h.rStart), ...leftLines.slice(h.lStart, h.lEnd), ...rightLines.slice(h.rEnd)]
+}
+
+/** 用右侧差异块覆盖左侧对应行范围，返回新的左侧行数组。 */
+export function applyHunkRightToLeft(leftLines: string[], rightLines: string[], h: DiffHunk): string[] {
+  return [...leftLines.slice(0, h.lStart), ...rightLines.slice(h.rStart, h.rEnd), ...leftLines.slice(h.lEnd)]
+}

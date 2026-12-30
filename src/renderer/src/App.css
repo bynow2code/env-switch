@@ -1007,11 +1007,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 /* PhpStorm-style side-by-side diff & edit */
 .compare-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr);
+  gap: 8px;
 }
 
 .compare-pane {
+  position: relative;
   border: 0.5px solid var(--separator);
   border-radius: 10px;
   overflow: hidden;
@@ -1022,11 +1023,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 }
 
 .compare-pane-head {
+  height: 43px;
+  box-sizing: border-box;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 6px 10px;
   border-bottom: 0.5px solid var(--separator);
   background: var(--fill);
 }
@@ -1221,17 +1225,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 }
 
 .btn-compare-current {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   height: 24px;
-  padding: 0 9px;
+  padding: 0 11px;
   border: none;
-  border-radius: 7px;
+  border-radius: 6px;
   background: var(--blue-tint);
   color: var(--blue-text);
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 24px;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -1518,4 +1520,71 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 @keyframes toastIn {
   from { opacity: 0; transform: translate(-50%, -8px); }
   to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* JetBrains-style center merge gutter */
+.merge-gutter {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 0.5px solid var(--separator);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--fill);
+}
+
+.merge-gutter-head {
+  height: 43px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  border-bottom: 0.5px solid var(--separator);
+}
+
+.merge-gutter-body {
+  height: 430px;
+  max-height: 58vh;
+  overflow: hidden;
+  background: var(--card);
+}
+
+.merge-cell {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.merge-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.merge-btn {
+  width: 20px;
+  height: 12px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 3px;
+  background: var(--fill);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.merge-btn:hover {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.compare-err-overlay {
+  position: absolute;
+  top: 45px;
+  left: 8px;
+  right: 8px;
+  z-index: 10;
+  margin: 0 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }

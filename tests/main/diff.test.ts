@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { diffLines, alignLines } from '../../src/shared/diff'
+import { diffLines, alignLines, computeHunks, applyHunkLeftToRight, applyHunkRightToLeft } from '../../src/shared/diff'
 
 describe('alignLines (PhpStorm side-by-side alignment)', () => {
   it('pads null placeholders so both sides share row positions and reconstruct originals', () => {
@@ -55,5 +55,34 @@ describe('diffLines (pure LCS line diff)', () => {
     expect(diffLines('', 'A=1\n')).toEqual([{ type: 'add', text: 'A=1' }])
     expect(diffLines('A=1', '')).toEqual([{ type: 'del', text: 'A=1' }])
     expect(diffLines('', '')).toEqual([])
+  })
+})
+
+describe('computeHunks and hunk merge helpers (JetBrains block copy)', () => {
+  it('computes separate hunks and copies only the targeted block without touching other hunks', () => {
+    const l = ['A=1', 'B=left', 'SAME=x', 'C=left', 'D=end']
+    const r = ['A=1', 'B=right', 'R=extra', 'SAME=x', 'C=right', 'D=end']
+    const hs = computeHunks(l, r)
+    expect(hs.length).toBe(2)
+    expect(hs[0]).toMatchObject({ lStart: 1, lEnd: 2, rStart: 1, rEnd: 3 })
+
+    // Copy hunk 1 from left to right -> replaces only B block on right, keeps C block on right
+    const nextR = applyHunkLeftToRight(l, r, hs[0])
+    expect(nextR).toEqual(['A=1', 'B=left', 'SAME=x', 'C=right', 'D=end'])
+
+    // Copy hunk 2 (recomputed) from right to left
+    const hs2 = computeHunks(l, nextR)
+    expect(hs2.length).toBe(1)
+    const nextL = applyHunkRightToLeft(l, nextR, hs2[0])
+    expect(nextL).toEqual(['A=1', 'B=left', 'SAME=x', 'C=right', 'D=end'])
+  })
+
+  it('handles pure insertions on either side via empty slices', () => {
+    const l = ['A=1']
+    const r = ['A=1', 'B=2', 'C=3']
+    const [h] = computeHunks(l, r)
+    expect(h).toMatchObject({ lStart: 1, lEnd: 1, rStart: 1, rEnd: 3 })
+    expect(applyHunkRightToLeft(l, r, h)).toEqual(['A=1', 'B=2', 'C=3'])
+    expect(applyHunkLeftToRight(l, r, h)).toEqual(['A=1'])
   })
 })

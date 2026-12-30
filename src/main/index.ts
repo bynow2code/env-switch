@@ -1,6 +1,5 @@
 import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron'
 import path from 'node:path'
-import fs from 'node:fs'
 import { createLogger } from './logger'
 import { createDataStore } from './store/data'
 import { createProjectService } from './services/project'
@@ -10,14 +9,7 @@ import { createMainWindow } from './window'
 import { consumeMacUpdateError } from './updater/mac'
 import { isLanguageSetting, resolveLanguage, t, type LanguageSetting } from '../shared/i18n'
 
-if (!app.isPackaged) {
-  // 开发模式隔离 userData（含单实例锁、data.json、日志），避免与正式版同时运行时互相覆盖
-  const devCacheDir = path.join(app.getPath('temp'), 'envswitch-dev-cache')
-  try {
-    fs.mkdirSync(devCacheDir, { recursive: true })
-    app.setPath('userData', devCacheDir)
-  } catch { /* ignore */ }
-}
+// 开发模式与正式版完全共用同一份配置与日志（默认 userData，单实例锁也随之共用）
 
 const USER_DATA = app.getPath('userData')
 let languageSetting: LanguageSetting = 'auto'

@@ -136,16 +136,16 @@ describe('main process entry', () => {
     expect(mocks.createMainWindow).toHaveBeenCalledTimes(2)
   })
 
-  it('dev mode redirects userData and stores data.json/logs inside isolated dev dir', async () => {
+  it('dev mode shares the exact same userData data.json and logs as packaged app (no redirect)', async () => {
     mockElectronApp.isPackaged = false
     const errSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.resetModules()
     await import('../../src/main/index')
-    expect(mocks.setPath).toHaveBeenCalledWith('userData', expect.stringContaining('envswitch-dev-cache'))
-    const expectedData = path.join('/tmp/temp/envswitch-dev-cache', 'data', 'data.json')
+    expect(mocks.setPath).not.toHaveBeenCalledWith('userData', expect.anything())
+    const expectedData = path.join('/tmp/userData', 'data', 'data.json')
     expect(mocks.createDataStore).toHaveBeenCalledWith(expectedData)
     expect(mocks.registerIpc.mock.calls[0][0].dataFilePath).toBe(expectedData)
-    expect(mocks.registerIpc.mock.calls[0][0].logFilePath).toContain('envswitch-dev-cache')
+    expect(mocks.registerIpc.mock.calls[0][0].logFilePath).toBe(path.join('/tmp/userData', 'logs', 'main.log'))
     errSpy.mockRestore()
   })
 

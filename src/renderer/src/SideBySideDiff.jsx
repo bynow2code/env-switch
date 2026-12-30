@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { projectsApi } from './api'
 import { t } from '../../shared/i18n'
-import { alignLines, toLines } from '../../shared/diff'
+import { alignLines, toLines, computeHunks, applyHunkLeftToRight, applyHunkRightToLeft } from '../../shared/diff'
 import { tokenizeEnvLine } from '../../shared/envFormat'
 import { toUserMessage } from './utils/toUserMessage'
 
@@ -36,6 +36,7 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
 
   const leftBoxRef = useRef(/** @type {HTMLDivElement | null} */ (null))
   const rightBoxRef = useRef(/** @type {HTMLDivElement | null} */ (null))
+  const midBoxRef = useRef(/** @type {HTMLDivElement | null} */ (null))
   const leftInputRefs = useRef(/** @type {(HTMLInputElement | null)[]} */ ([]))
   const rightInputRefs = useRef(/** @type {(HTMLInputElement | null)[]} */ ([]))
 
@@ -108,6 +109,18 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
   const rows = useMemo(() => alignLines(leftLines, rightLines), [leftLines, rightLines])
   let lCount = 0
   let rCount = 0
+  const hunks = useMemo(() => computeHunks(leftLines, rightLines), [leftLines, rightLines])
+  const hunkByStartRow = useMemo(() => new Map(hunks.map(h => [h.rowStart, h])), [hunks])
+
+  /**
+   * @param {'left' | 'right'} direction 目标侧
+   * @param {import('../../shared/diff').DiffHunk} h
+   */
+  const applyMerge = (direction, h) => {
+    if (direction === 'right') setRightLines(arr => applyHunkLeftToRight(leftLines, arr, h))
+    else setLeftLines(arr => applyHunkRightToLeft(arr, rightLines, h))
+  }
+
   const viewRows = rows.map((row) => {
     const lIdx = row.left !== null ? lCount++ : -1
     const rIdx = row.right !== null ? rCount++ : -1
@@ -172,12 +185,12 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
     })
   }
 
-  /**
-   * @param {React.UIEvent<HTMLDivElement>} e
-   * @param {React.RefObject<HTMLDivElement | null>} otherRef
-   */
-  const syncScroll = (e, otherRef) => {
-    if (otherRef.current) otherRef.current.scrollTop = e.currentTarget.scrollTop
+  /** @param {React.UIEvent<HTMLDivElement>} e */
+  const syncScroll = (e) => {
+    const top = e.currentTarget.scrollTop
+    if (leftBoxRef.current) leftBoxRef.current.scrollTop = top
+    if (rightBoxRef.current) rightBoxRef.current.scrollTop = top
+    if (midBoxRef.current) midBoxRef.current.scrollTop = top
   }
 
   const renderPane = (/** @type {'left' | 'right'} */ side) => {
@@ -206,11 +219,11 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
             </button>
           </div>
         </div>
-        {errorSide === side && saveError && <div className="error-msg" style={{ margin: '8px 10px 0' }}>{saveError}</div>}
+        {errorSide === side && saveError && <div className="error-msg compare-err-overlay">{saveError}</div>}
         <div
           className="compare-body"
           ref={isLeft ? leftBoxRef : rightBoxRef}
-          onScroll={e => syncScroll(e, isLeft ? rightBoxRef : leftBoxRef)}
+          onScroll={syncScroll}
         >
           {viewRows.map((r, rowIdx) => {
             const val = isLeft ? r.left : r.right
@@ -262,6 +275,28 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
       ) : (
         <div className="compare-grid">
           {renderPane('left')}
+          <div className="merge-gutter">
+            <div className="merge-gutter-head" />
+            <div className="merge-gutter-body" ref={midBoxRef} onScroll={syncScroll}>
+              {viewRows.map((_, rowIdx) => {
+                const h = hunkByStartRow.get(rowIdx)
+                return (
+                  <div key={rowIdx} className="merge-cell">
+                    {h && (
+                      <div className="merge-btns">
+                        <button type="button" className="merge-btn" title={tr('applyToRightTitle')} aria-label={`apply-block-${rowIdx}-to-right`} onClick={() => applyMerge('right', h)}>
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" width="11" height="11"><path d="M6 3l5 5-5 5" /></svg>
+                        </button>
+                        <button type="button" className="merge-btn" title={tr('applyToLeftTitle')} aria-label={`apply-block-${rowIdx}-to-left`} onClick={() => applyMerge('left', h)}>
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" width="11" height="11"><path d="M10 3L5 8l5 5" /></svg>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
           {renderPane('right')}
         </div>
       )}

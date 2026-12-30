@@ -265,6 +265,40 @@ describe('App component', () => {
     expect(document.querySelector('.app-toast.toast-error')).toBeTruthy()
   })
 
+  it('has a single pure-text compare button and JetBrains-style per-block merge arrows that only apply on Save', async () => {
+    const C = await freshApp([makeProject('1', 'demo')])
+    mocks.projectsViewFile.mockResolvedValue({
+      fileName: '.env.prod',
+      content: 'A=1\nB=right1\nR=extra\nSAME=x\nC=right2\nD=end\n',
+      currentContent: 'A=1\nB=left1\nSAME=x\nC=left2\nD=end\n'
+    })
+    const { container } = render(h(C))
+    await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
+
+    const bannerCompare = screen.getByRole('button', { name: 'Compare' })
+    expect(bannerCompare.querySelector('svg')).toBeNull()
+    fireEvent.click(bannerCompare)
+    await waitFor(() => expect(container.querySelectorAll('.compare-pane').length).toBe(2))
+    expect(container.querySelectorAll('.merge-btn').length).toBe(4) // 2 hunks x 2 arrows
+
+    const rightBtn1 = Array.from(container.querySelectorAll('.merge-btn')).find(b => b.getAttribute('aria-label')?.endsWith('-to-right')) as HTMLButtonElement
+    fireEvent.click(rightBtn1)
+    const rightValues1 = Array.from(container.querySelectorAll('.compare-pane')[1].querySelectorAll('input')).map(i => i.value)
+    expect(rightValues1).toEqual(['A=1', 'B=left1', 'SAME=x', 'C=right2', 'D=end'])
+    // Merging in memory must not write disk yet, and must not dirty the other side
+    expect(mocks.projectsSaveFile).not.toHaveBeenCalled()
+    expect((screen.getByRole('button', { name: 'Save .env.dev' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('button', { name: 'Save .env' }) as HTMLButtonElement).disabled).toBe(true)
+
+    // Remaining single hunk: copy right -> left as well, now no diff hunks remain
+    const leftBtn = Array.from(container.querySelectorAll('.merge-btn')).find(b => b.getAttribute('aria-label')?.endsWith('-to-left')) as HTMLButtonElement
+    fireEvent.click(leftBtn)
+    expect(container.querySelectorAll('.merge-btn').length).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Save .env' }))
+    await waitFor(() => expect(mocks.projectsSaveFile).toHaveBeenCalledTimes(1))
+    expect(mocks.projectsSaveFile).toHaveBeenCalledWith('1', '.env', 'A=1\nB=left1\nSAME=x\nC=right2\nD=end')
+  })
+
   it('opens Settings, validates and saves interval', async () => {
     const C = await freshApp()
     render(h(C))
