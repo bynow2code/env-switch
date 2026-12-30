@@ -41,7 +41,8 @@ export function registerIpc(deps: RegisterIpcDeps): void {
     dataFilePath,
     logFilePath,
     repoUrl: 'https://github.com/bynow2code/envswitch',
-    locale: app.getLocale()
+    locale: app.getLocale(),
+    platform: process.platform
   })
 
   registerProjectIpc({

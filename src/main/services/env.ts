@@ -5,6 +5,8 @@ import { execFileSync } from 'node:child_process'
 import type { AppData } from '../../shared/types'
 import { t, type AppLanguage } from '../../shared/i18n'
 import { parseEnvEntries } from '../../shared/envFormat'
+import { sameEnvContent } from '../../shared/diff'
+import { isEnvFileExcluded, DEFAULT_EXCLUDE_ENV_FILES } from '../../shared/envFilter'
 
 // WSL 发行版名只允许字母数字、-、_、.（不含空白与 shell 元字符）
 const DISTRO_RE = /^[A-Za-z0-9_.-]+$/
@@ -51,11 +53,12 @@ export function wslListEnvFilesArgs(distro: string, linuxPath: string): [string,
   return ['wsl.exe', ['-d', distro, 'sh', '-c', script]]
 }
 
-export function parseEnvFileNames(stdout: string): string[] {
+export function parseEnvFileNames(stdout: string, excludes?: string[]): string[] {
   if (!stdout) return []
+  const rules = excludes ?? DEFAULT_EXCLUDE_ENV_FILES
   return String(stdout).split('\n')
     .map((f) => f.trim().split('/').pop() ?? '')
-    .filter((f) => f && f.startsWith('.env.') && f !== '.env.example')
+    .filter((f) => f && f.startsWith('.env.') && !isEnvFileExcluded(f, rules))
 }
 
 export function readRawFile(fp: string): string {
@@ -66,18 +69,12 @@ export function md5(content: string): string {
   return crypto.createHash('md5').update(content).digest('hex')
 }
 
-export function getActiveEnvFile(projectDir: string, envFiles: string[], load: () => AppData): string {
-  if (!envFiles || envFiles.length === 0) return ''
+export function getMatchedEnvFiles(projectDir: string, envFiles: string[]): string[] {
+  if (!envFiles || envFiles.length === 0) return []
   const envPath = path.join(projectDir, '.env')
-  // .env 不存在时 readRawFile 返回 ''，与空文件 md5 相同；此处显式排除，避免假阳性高亮
-  if (!fs.existsSync(envPath)) return ''
-  const envHash = md5(readRawFile(envPath))
-  const matches = envFiles.filter((f) => md5(readRawFile(path.join(projectDir, f))) === envHash)
-  if (matches.length === 0) return ''
-  if (matches.length === 1) return matches[0]
-  const stored = (load().projects || []).find((p) => p.dir === projectDir)?.activeEnvFile || ''
-  if (stored && matches.includes(stored)) return stored
-  return matches[0]
+  if (!fs.existsSync(envPath)) return []
+  const envText = readRawFile(envPath)
+  return envFiles.filter((f) => sameEnvContent(envText, readRawFile(path.join(projectDir, f))))
 }
 
 export function parseEnvFile(filePath: string): Record<string, string> {

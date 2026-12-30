@@ -43,13 +43,18 @@ describe('project service', () => {
     fs.writeFileSync(path.join(dir, '.env.dev'), 'APP_NAME=demo\nAPP_ENV=dev')
     fs.writeFileSync(path.join(dir, '.env.example'), 'X=1')
     const { createProjectService } = await import('../../src/main/services/project')
-    const svc = createProjectService(makeDeps([{ id: '1', name: 'demo', dir }]) as any)
+    const svc = createProjectService(makeDeps([{ id: '1', name: 'demo', dir, activeEnvFile: '.env.dev' }]) as any)
 
-    const view = await svc.buildProjectView({ id: '1', name: 'demo', dir })
+    const view = await svc.buildProjectView({ id: '1', name: 'demo', dir, activeEnvFile: '.env.dev' })
     expect(view).not.toHaveProperty('allEnvVars')
     expect(view.envFiles).toEqual(['.env.dev'])
     expect(view.appName).toBe('demo')
     expect(view.activeEnvFile).toBe('.env.dev')
+    expect(view.matchedEnvFiles).toContain('.env.dev')
+    // 选用配置与内容匹配分离：stored 选择是 .env.other 时 activeEnvFile 返回它，matchedEnvFiles 仍按内容算
+    const v2 = await svc.buildProjectView({ id: '1', name: 'demo', dir, activeEnvFile: '.env.other' })
+    expect(v2.activeEnvFile).toBe('.env.other')
+    expect(v2.matchedEnvFiles).toEqual(['.env.dev'])
   })
 
   it('getProjectInfo returns empty info for a missing directory', async () => {

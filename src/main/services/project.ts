@@ -9,11 +9,12 @@ import {
   isWslPath,
   wslCopyFile,
   parseEnvFile,
-  getActiveEnvFile,
+  getMatchedEnvFiles,
   parseEnvFileNames,
   wslListEnvFilesArgs,
   assertSafeChildName
 } from './env'
+import { effectiveExcludes, isEnvFileExcluded } from '../../shared/envFilter'
 
 export interface ProjectServiceDeps {
   load: () => AppData
@@ -29,10 +30,11 @@ export interface ProjectInfo {
   appEnv: string
   envFiles: string[]
   activeEnvFile: string
+  matchedEnvFiles: string[]
 }
 
 export interface ProjectService {
-  getProjectInfo(projectDir: string): Promise<ProjectInfo>
+  getProjectInfo(projectDir: string, extraExcludes?: string[], activeSelection?: string): Promise<ProjectInfo>
   buildProjectView(project: Project): Promise<ProjectView>
   switchProject(id: string, envFileName: string): Promise<{ success: true; projectId: string } & ProjectView>
 }
@@ -50,17 +52,18 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
   const { load, save, log, logErr } = deps
   const lang = () => deps.getLang ? deps.getLang() : 'en'
 
-  async function getProjectInfo(projectDir: string): Promise<ProjectInfo> {
+  async function getProjectInfo(projectDir: string, extraExcludes?: string[], activeSelection?: string): Promise<ProjectInfo> {
+    const excludes = effectiveExcludes(load().excludeEnvFiles, extraExcludes)
     let envFiles: string[] = []
     try {
       if (isWslPath(projectDir)) {
         const parsed = parseWslPath(projectDir)
         if (parsed) {
           const [cmd, args] = wslListEnvFilesArgs(parsed.distro, parsed.linuxPath)
-          envFiles = parseEnvFileNames(await execText(cmd, args))
+          envFiles = parseEnvFileNames(await execText(cmd, args), excludes)
         }
       } else if (fs.existsSync(projectDir)) {
-        envFiles = fs.readdirSync(projectDir).filter((f) => f.startsWith('.env.') && f !== '.env.example')
+        envFiles = fs.readdirSync(projectDir).filter((f) => f.startsWith('.env.') && !isEnvFileExcluded(f, excludes))
       }
     } catch (e) {
       logErr('PROJECT', '获取项目信息失败', e)
@@ -72,12 +75,13 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
       appName: envVars['APP_NAME'] || '',
       appEnv: envVars['APP_ENV'] || '',
       envFiles,
-      activeEnvFile: getActiveEnvFile(projectDir, envFiles, load)
+      activeEnvFile: activeSelection || '',
+      matchedEnvFiles: getMatchedEnvFiles(projectDir, envFiles)
     }
   }
 
   async function buildProjectView(project: Project): Promise<ProjectView> {
-    const info = await getProjectInfo(project.dir)
+    const info = await getProjectInfo(project.dir, project.excludeEnvFiles, project.activeEnvFile)
     return {
       id: project.id,
       name: project.name,
@@ -85,7 +89,9 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
       appName: info.appName,
       appEnv: info.appEnv,
       envFiles: info.envFiles,
-      activeEnvFile: info.activeEnvFile
+      activeEnvFile: info.activeEnvFile,
+      matchedEnvFiles: info.matchedEnvFiles,
+      excludeEnvFiles: project.excludeEnvFiles || []
     }
   }
 

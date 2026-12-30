@@ -9,10 +9,13 @@ export function createMainWindow(logger: Logger): BrowserWindow {
   const iconPath = path.join(__dirname, '../renderer/logo-win.png')
   const icon = fs.existsSync(iconPath) ? iconPath : undefined
 
+  const isMac = process.platform === 'darwin'
+  const isWin = process.platform === 'win32'
   const win = new BrowserWindow({
-    // macOS 使用原生内嵌红绿灯标题栏，与毛玻璃工具栏融为一体；Win/Linux 保留原生系统标题栏
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
-    trafficLightPosition: process.platform === 'darwin' ? { x: 14, y: 19 } : undefined,
+    // macOS 内嵌红绿灯；Windows 合并式自定义标题栏（系统原生最小化/最大化/关闭覆盖在工具栏右侧）；Linux 原生标题栏
+    titleBarStyle: isMac ? 'hiddenInset' : (isWin ? 'hidden' : 'default'),
+    trafficLightPosition: isMac ? { x: 14, y: 19 } : undefined,
+    titleBarOverlay: isWin ? { color: '#f5f5f7', symbolColor: '#3a3a3c', height: 44 } : undefined,
     width: 1200,
     height: 720,
     minWidth: 900,

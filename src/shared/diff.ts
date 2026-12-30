@@ -116,3 +116,12 @@ export function applyHunkLeftToRight(leftLines: string[], rightLines: string[], 
 export function applyHunkRightToLeft(leftLines: string[], rightLines: string[], h: DiffHunk): string[] {
   return [...leftLines.slice(0, h.lStart), ...rightLines.slice(h.rStart, h.rEnd), ...leftLines.slice(h.lEnd)]
 }
+
+/** 与对比器 diff 完全一致的“内容一致”判定：CRLF/LF 统一、忽略末尾一个换行，按行内容逐行比较。 */
+export function sameEnvContent(a: string, b: string): boolean {
+  const la = toLines(a)
+  const lb = toLines(b)
+  if (la.length !== lb.length) return false
+  for (let i = 0; i < la.length; i++) if (la[i] !== lb[i]) return false
+  return true
+}

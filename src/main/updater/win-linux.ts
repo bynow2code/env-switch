@@ -13,6 +13,66 @@ import { t, type AppLanguage } from '../../shared/i18n'
 import { withTimeout } from './net'
 import { resolveSystemdRunPath, planRelaunch } from './linuxRelaunch'
 
+export interface AsyncCmdResult { code: number; stderrTail: string }
+
+/**
+ * 异步执行命令（绝不使用 spawnSync，避免 dpkg 安装期间卡死 Electron 主进程事件循环）。
+ * 自带超时终止子进程与 stderr 尾部截断（防 ENOBUFS）。
+ */
+export function runAsyncCommand(
+  cmd: string,
+  args: string[],
+  timeoutMs = 300000,
+  spawnImpl: typeof spawn = spawn
+): Promise<AsyncCmdResult> {
+  return new Promise((resolve, reject) => {
+    let settled = false
+    let child: ReturnType<typeof spawn>
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      try {
+        if (child?.pid && process.platform !== 'win32') process.kill(-child.pid, 'SIGKILL')
+        else child?.kill?.('SIGKILL')
+      } catch {
+        try { child?.kill?.('SIGKILL') } catch { /* ignore */ }
+      }
+      reject(new Error('timeout'))
+    }, timeoutMs)
+    try {
+      // detached: true 让超时能杀掉 pkexec 及其派生的 dpkg 整个进程组，避免留下持锁孤儿 dpkg
+      child = spawnImpl(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' })
+    } catch (e) {
+      clearTimeout(timer)
+      settled = true
+      reject(e)
+      return
+    }
+    let stderrTail = ''
+    child.stdout?.on('data', () => undefined)
+    child.stderr?.on('data', (chunk: unknown) => { stderrTail = (stderrTail + String(chunk)).slice(-1500) })
+    child.on('error', (err: Error) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      reject(err)
+    })
+    child.on('close', (code: number | null) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve({ code: code ?? 1, stderrTail })
+    })
+  })
+}
+
+// shortcut: 无 pkexec 的极简系统会直接报 ENOENT 返回错误界面可重试，不回退无 tty 的 sudo（防隐形等待密码卡死）；若需要再接入 sudo -A。
+function resolvePkexec(): string {
+  if (existsSync('/usr/bin/pkexec')) return '/usr/bin/pkexec'
+  if (existsSync('/bin/pkexec')) return '/bin/pkexec'
+  return 'pkexec'
+}
+
 const GH_OWNER = 'bynow2code'
 const GH_REPO = 'envswitch'
 
@@ -54,9 +114,13 @@ function relaunch(target: string): void {
 
 export function registerWinLinuxUpdater(deps: UpdaterCommonDeps & { isAppImage?: boolean }): void {
   const { ipcMain, app, log, send, progress } = deps
+  const lang = () => deps.getLang ? deps.getLang() : 'en'
+  let lastDownloadedDeb: string | null = null
+  let debInstalling = false
 
   autoUpdater.autoDownload = false
-  autoUpdater.autoInstallOnAppQuit = true
+  // 显式安装只在用户点击按钮时走我们自己的异步路径；禁止 electron-updater 在关窗时同步执行安装
+  autoUpdater.autoInstallOnAppQuit = false
   autoUpdater.setFeedURL({ provider: 'github', owner: GH_OWNER, repo: GH_REPO })
   log('[UPDATE] feedURL 已设置: provider=github, owner=bynow2code, repo=envswitch')
 
@@ -75,7 +139,8 @@ export function registerWinLinuxUpdater(deps: UpdaterCommonDeps & { isAppImage?:
     send({ type: 'downloading', progress: percent })
   })
   autoUpdater.on('update-downloaded', (info: any) => {
-    log(`[UPDATE] update-downloaded, version = ${info && info.version}`)
+    lastDownloadedDeb = (info && (info.downloadedFile || info.file)) || (autoUpdater as any).downloadedUpdateHelper?.file || null
+    log(`[UPDATE] update-downloaded, version = ${info && info.version}, file = ${lastDownloadedDeb}`)
     send({ type: 'downloaded', version: info.version })
   })
   autoUpdater.on('error', (err: any) => {
@@ -111,13 +176,41 @@ export function registerWinLinuxUpdater(deps: UpdaterCommonDeps & { isAppImage?:
         autoUpdater.quitAndInstall(false, true)
         return
       }
-      // Linux deb：DebUpdater.doInstall 在 isForceRunAfter=true 时自行 app.relaunch()，
-      // 不能关闭 autoRunAppAfterInstall，否则只装不跑、应用静默消失
+      // Linux deb：electron-updater 内置 DebUpdater 用 spawnSync 跑 dpkg，会把主进程卡死数十秒。
+      // 改为异步 spawn pkexec dpkg -i（数组传参无 shell），期间界面保持可交互并显示安装进度。
       const runningAppImage = process.env.APPIMAGE
       if (!runningAppImage) {
-        log('[UPDATE] Linux deb 包：安装后交由 electron-updater 重启')
-        ;(autoUpdater as any).autoRunAppAfterInstall = true
-        autoUpdater.quitAndInstall(false, true)
+        if (debInstalling) { log('[UPDATE] .deb 安装已在进行中，忽略重复点击'); return }
+        const debPath = (autoUpdater as any).downloadedUpdateHelper?.file || lastDownloadedDeb
+        if (!debPath || typeof debPath !== 'string' || !debPath.endsWith('.deb') || !existsSync(debPath)) {
+          send({ type: 'error', message: t(lang(), 'noDebPackage') })
+          return
+        }
+        debInstalling = true
+        ;(autoUpdater as any).autoInstallOnAppQuit = false
+        ;(autoUpdater as any).quitAndInstallCalled = true
+        send({ type: 'installing' })
+        const isRoot = typeof process.getuid === 'function' && process.getuid() === 0
+        const cmd = isRoot ? 'dpkg' : resolvePkexec()
+        const args = isRoot ? ['-i', debPath] : ['dpkg', '-i', debPath]
+        log(`[UPDATE] 异步执行 deb 安装: ${cmd} ${args.join(' ')}`)
+        void runAsyncCommand(cmd, args, 5 * 60 * 1000).then((res) => {
+          if (res.code === 0) {
+            log('[UPDATE] deb 安装成功，准备重启应用')
+            app.relaunch()
+            app.releaseSingleInstanceLock()
+            app.quit()
+          } else {
+            debInstalling = false
+            log(`[UPDATE] deb 安装返回非零码 ${res.code}: ${res.stderrTail}`)
+            send({ type: 'error', message: t(lang(), 'debInstallFailed', { code: res.code }) })
+          }
+        }).catch((e) => {
+          debInstalling = false
+          const msg = e instanceof Error && e.message === 'timeout' ? t(lang(), 'debInstallTimeout') : t(lang(), 'debInstallFailed', { code: -1 })
+          log(`[UPDATE] deb 安装异常: ${e instanceof Error ? e.message : String(e)}`)
+          send({ type: 'error', message: msg })
+        })
         return
       }
       // Linux AppImage：electron-updater 只负责换文件，重启交给 systemd-run（见 linuxRelaunch.ts）

@@ -30,4 +30,15 @@ export function registerAppIpc(deps: AppIpcDeps): void {
   ipcMain.handle(IPC_CHANNELS.APP_OPEN_EXTERNAL, async (_e: unknown, url: string) => {
     if (/^https?:\/\//i.test(url)) await shell.openExternal(url)
   })
+
+  ipcMain.handle(IPC_CHANNELS.APP_SET_TITLEBAR_OVERLAY, (_e: unknown, theme: unknown) => {
+    const win = getWindow()
+    if (!win || win.isDestroyed() || typeof win.setTitleBarOverlay !== 'function') return
+    const dark = theme === 'dark'
+    win.setTitleBarOverlay({
+      color: dark ? '#1e1e20' : '#f5f5f7',
+      symbolColor: dark ? '#e5e5e7' : '#3a3a3c',
+      height: 44
+    })
+  })
 }

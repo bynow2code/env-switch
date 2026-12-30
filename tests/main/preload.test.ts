@@ -44,6 +44,10 @@ describe('preload bridge', () => {
     expect(mocks.invoke).toHaveBeenLastCalledWith('project:view-file', { id: '1', fileName: '.env.a' })
     await api.projects.saveFile('1', '.env.a', 'X=1')
     expect(mocks.invoke).toHaveBeenLastCalledWith('project:save-file', { id: '1', fileName: '.env.a', content: 'X=1' })
+    await api.projects.rename('1', 'new')
+    expect(mocks.invoke).toHaveBeenLastCalledWith('project:rename', { id: '1', name: 'new' })
+    await api.projects.setExcludes('1', ['.env.a'])
+    expect(mocks.invoke).toHaveBeenLastCalledWith('project:set-excludes', { id: '1', excludeEnvFiles: ['.env.a'] })
   })
 
   it('settings/app/update methods invoke the right channels', async () => {
@@ -58,6 +62,8 @@ describe('preload bridge', () => {
     expect(mocks.invoke).toHaveBeenLastCalledWith('app:select-folder')
     await api.app.openExternal('https://x')
     expect(mocks.invoke).toHaveBeenLastCalledWith('app:openExternal', 'https://x')
+    await api.app.setTitleBarOverlay('dark')
+    expect(mocks.invoke).toHaveBeenLastCalledWith('app:titlebar-overlay', 'dark')
     await api.update.check()
     expect(mocks.invoke).toHaveBeenLastCalledWith('update:check')
     await api.update.download()

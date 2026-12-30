@@ -19,13 +19,16 @@ beforeEach(() => {
       reorder: vi.fn((ids: string[]) => mocks.invoke('project:reorder', ids)),
       switch: vi.fn((id: string, f: string) => mocks.invoke('project:switch', id, f)),
       viewFile: vi.fn((id: string, f: string) => mocks.invoke('project:view-file', id, f)),
-      saveFile: vi.fn((id: string, f: string, c: string) => mocks.invoke('project:save-file', id, f, c))
+      saveFile: vi.fn((id: string, f: string, c: string) => mocks.invoke('project:save-file', id, f, c)),
+      rename: vi.fn((id: string, n: string) => mocks.invoke('project:rename', id, n)),
+      setExcludes: vi.fn((id: string, l: string[]) => mocks.invoke('project:set-excludes', id, l))
     },
     settings: { get: vi.fn(() => mocks.invoke('settings:get')), set: vi.fn((v: number) => mocks.invoke('settings:set', v)) },
     app: {
       getInfo: vi.fn(() => mocks.invoke('app:get-info')),
       selectFolder: vi.fn(() => mocks.invoke('app:select-folder')),
-      openExternal: vi.fn((u: string) => mocks.invoke('app:openExternal', u))
+      openExternal: vi.fn((u: string) => mocks.invoke('app:openExternal', u)),
+      setTitleBarOverlay: vi.fn((t: string) => mocks.invoke('app:titlebar-overlay', t))
     },
     update: {
       check: vi.fn(() => mocks.invoke('update:check')),
@@ -67,15 +70,18 @@ describe('renderer api wrapper', () => {
     await api.projectsApi.switch('1', '.env.a')
     await api.projectsApi.viewFile('1', '.env.a')
     await api.projectsApi.saveFile('1', '.env.a', 'X=1')
+    await api.projectsApi.rename('1', 'new')
+    await api.projectsApi.setExcludes('1', ['.env.a'])
     await api.settingsApi.get()
     await api.settingsApi.set(5000)
     await api.appApi.getInfo()
     await api.appApi.selectFolder()
     await api.appApi.openExternal('https://x')
+    await api.appApi.setTitleBarOverlay('dark')
     await api.updateApi.check()
     await api.updateApi.download()
     await api.updateApi.start()
-    expect(mocks.invoke).toHaveBeenCalledTimes(16)
+    expect(mocks.invoke).toHaveBeenCalledTimes(19)
   })
 
   it('delegates event subscriptions and forwards callbacks', async () => {

@@ -63,7 +63,7 @@ The app follows your system language automatically (Chinese or English). To pick
 Good to know:
 - Pick the main project folder — the one that directly holds the `.env` files.
 - Each folder can only be added once. If the folder can't be found or is already in your list, the window tells you right there.
-- All `.env.xxx` files in the folder are listed, except `.env` itself and the `.env.example` template file.
+- All `.env.xxx` files in the folder are listed (except `.env` itself). By default `.env.example` is hidden, and you can change this: set the global exclusion list in **Settings → Global excluded env files** (supports exact names or `*` / `?` wildcards, comma-separated), or set per-card extra exclusions via the small filter icon on a card. Rules support exact filenames and wildcards.
 
 ### 2. Switch your settings
 

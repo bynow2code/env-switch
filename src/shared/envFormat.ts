@@ -49,3 +49,25 @@ export function tokenizeEnvLine(line: string): EnvToken[] {
   tokens.push({ type: 'value', text: valPart })
   return tokens
 }
+
+export interface EnvTextDoc {
+  lines: string[]
+  eol: '\r\n' | '\n'
+  trailing: boolean
+}
+
+/** 无损拆分 .env 文本：去掉末尾一个换行作为 trailing 标记，保留每行内容与原换行符类型（CRLF 或 LF）。 */
+export function parseEnvDoc(text: string): EnvTextDoc {
+  const eol: '\r\n' | '\n' = text.includes('\r\n') ? '\r\n' : '\n'
+  const trailing = /\r?\n$/.test(text)
+  // 空文本也保留一个空行 ['']，保证对比器里至少有一行可输入框可编辑；序列化回来仍是 '' 无损
+  const lines = text === '' ? [''] : text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')
+  if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop()
+  return { lines, eol, trailing }
+}
+
+/** parseEnvDoc 的逆运算：lines + 换行符格式 + 末尾换行标记还原原始文本。 */
+export function serializeEnvDoc(lines: string[], eol: '\r\n' | '\n', trailing: boolean): string {
+  if (lines.length === 0) return ''
+  return lines.join(eol) + (trailing ? eol : '')
+}

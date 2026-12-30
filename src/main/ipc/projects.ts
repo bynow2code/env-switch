@@ -8,6 +8,8 @@ import type { ProjectService } from '../services/project'
 import type { DataStore } from '../store/data'
 import { isWslPath, parseWslPath, assertSafeChildName } from '../services/env'
 import { t, type AppLanguage, type MessageKey } from '../../shared/i18n'
+import { checkProjectName } from '../../shared/projectName'
+import { normalizeExcludeList } from '../../shared/envFilter'
 
 export interface ProjectIpcDeps {
   ipcMain: IpcMain
@@ -136,6 +138,29 @@ export function registerProjectIpc(deps: ProjectIpcDeps): void {
       throw new Error(t(lang(), 'saveFileFailed') + ': ' + (e instanceof Error ? e.message : String(e)))
     }
     return { success: true }
+  })
+
+  h(IPC_CHANNELS.PROJECT_RENAME, async (_e: unknown, { id, name }: { id: string; name: string }) => {
+    const data = store.load()
+    const p = data.projects.find((x: Project) => x.id === id)
+    if (!p) throw new Error(tr('projectNotFound'))
+    const check = checkProjectName(name, data.projects, id)
+    if (!check.ok) throw new Error(t(lang(), check.key))
+    p.name = check.value
+    store.save(data)
+    return projects.buildProjectView(p)
+  })
+
+  h(IPC_CHANNELS.PROJECT_SET_EXCLUDES, async (_e: unknown, { id, excludeEnvFiles }: { id: string; excludeEnvFiles: unknown }) => {
+    if (!Array.isArray(excludeEnvFiles) || !(excludeEnvFiles as unknown[]).every((x) => typeof x === 'string')) {
+      throw new Error(t(lang(), 'excludeInvalid'))
+    }
+    const data = store.load()
+    const p = data.projects.find((x: Project) => x.id === id)
+    if (!p) throw new Error(tr('projectNotFound'))
+    p.excludeEnvFiles = normalizeExcludeList(excludeEnvFiles)
+    store.save(data)
+    return projects.buildProjectView(p)
   })
 
   h(IPC_CHANNELS.PROJECT_SWITCH, async (_e: unknown, { id, envFileName }: { id: string; envFileName: string }) => {

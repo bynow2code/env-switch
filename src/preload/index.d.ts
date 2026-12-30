@@ -11,15 +11,18 @@ export interface EnvSwitchApi {
     switch(id: string, envFileName: string): Promise<ProjectView>
     viewFile(id: string, fileName: string): Promise<EnvFileView>
     saveFile(id: string, fileName: string, content: string): Promise<{ success: true }>
+    rename(id: string, name: string): Promise<ProjectView>
+    setExcludes(id: string, excludeEnvFiles: string[]): Promise<ProjectView>
   }
   settings: {
     get(): Promise<Settings>
-    set(s: { wslPollInterval?: number; language?: LanguageSetting; autoCheckUpdates?: boolean; theme?: ThemeSetting }): Promise<Settings>
+    set(s: { wslPollInterval?: number; language?: LanguageSetting; autoCheckUpdates?: boolean; theme?: ThemeSetting; excludeEnvFiles?: string[] }): Promise<Settings>
   }
   app: {
     getInfo(): Promise<AppInfo>
     selectFolder(): Promise<string | null>
     openExternal(url: string): Promise<void>
+    setTitleBarOverlay(theme: 'light' | 'dark'): Promise<void>
   }
   update: {
     check(): Promise<void>

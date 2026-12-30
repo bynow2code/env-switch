@@ -49,7 +49,7 @@ describe('project IPC handlers', () => {
     for (const ch of [
       IPC_CHANNELS.PROJECT_LIST, IPC_CHANNELS.PROJECT_GET, IPC_CHANNELS.PROJECT_CREATE,
       IPC_CHANNELS.PROJECT_DELETE, IPC_CHANNELS.PROJECT_REORDER, IPC_CHANNELS.PROJECT_SWITCH,
-      IPC_CHANNELS.PROJECT_VIEW_FILE
+      IPC_CHANNELS.PROJECT_VIEW_FILE, IPC_CHANNELS.PROJECT_RENAME
     ]) expect(handlers.has(ch)).toBe(true)
     expect(handlers.has('project:envFile')).toBe(false)
   })
@@ -172,6 +172,32 @@ describe('project IPC handlers', () => {
     expect(() => handlers.get(IPC_CHANNELS.PROJECT_SAVE_FILE)!(null, { id: '1', fileName: '.env', content: 'A=1' })).toThrow('非法文件名')
   })
 
+  it('project:set-excludes validates array input and persists per-card exclude list', async () => {
+    projects.buildProjectView.mockImplementation(async (p: any) => ({ ...view(p), excludeEnvFiles: p.excludeEnvFiles || [] }))
+    await expect(handlers.get(IPC_CHANNELS.PROJECT_SET_EXCLUDES)!(null, { id: '1', excludeEnvFiles: '.env.x' })).rejects.toThrow('Exclude patterns must be a list of strings')
+    await expect(handlers.get(IPC_CHANNELS.PROJECT_SET_EXCLUDES)!(null, { id: 'nope', excludeEnvFiles: [] })).rejects.toThrow('Project not found')
+    const res = await handlers.get(IPC_CHANNELS.PROJECT_SET_EXCLUDES)!(null, { id: '1', excludeEnvFiles: [' .env.local ', '.env.local', '.env.sample'] })
+    expect(data.projects[0].excludeEnvFiles).toEqual(['.env.local', '.env.sample'])
+    expect(res.excludeEnvFiles).toEqual(['.env.local', '.env.sample'])
+  })
+
+  it('project:rename validates uniqueness and max length, persists and returns updated view', async () => {
+    data.projects.push({ id: '2', name: 'Prod-Api', dir: '/q' })
+    const ok = await handlers.get(IPC_CHANNELS.PROJECT_RENAME)!(null, { id: '1', name: '  我的项目  ' })
+    expect(ok.name).toBe('我的项目')
+    expect(data.projects.find((p: any) => p.id === '1').name).toBe('我的项目')
+
+    await expect(handlers.get(IPC_CHANNELS.PROJECT_RENAME)!(null, { id: '1', name: 'prod-api' })).rejects.toThrow('already exists')
+    await expect(handlers.get(IPC_CHANNELS.PROJECT_RENAME)!(null, { id: '1', name: 'x'.repeat(21) })).rejects.toThrow('20 characters')
+    await expect(handlers.get(IPC_CHANNELS.PROJECT_RENAME)!(null, { id: '1', name: '   ' })).rejects.toThrow('required')
+    await expect(handlers.get(IPC_CHANNELS.PROJECT_RENAME)!(null, { id: 'missing', name: 'ok' })).rejects.toThrow('Project not found')
+    // Rejected calls did not change stored names
+    expect(data.projects.find((p: any) => p.id === '1').name).toBe('我的项目')
+
+    store.save = () => { throw new Error('disk full') }
+    await expect(handlers.get(IPC_CHANNELS.PROJECT_RENAME)!(null, { id: '1', name: 'new-name' })).rejects.toThrow('disk full')
+  })
+
   it('project:switch delegates to project service with validation', async () => {
     await expect(handlers.get(IPC_CHANNELS.PROJECT_SWITCH)!(null, { id: '1', envFileName: '' })).rejects.toThrow('Environment file name is required')
     await expect(handlers.get(IPC_CHANNELS.PROJECT_SWITCH)!(null, { id: '1', envFileName: '../evil' })).rejects.toThrow('Invalid file name')
@@ -206,7 +232,7 @@ describe('settings IPC handlers', () => {
   })
 
   it('settings:get returns current interval and default auto language/theme/autocheck', () => {
-    expect(handlers.get(IPC_CHANNELS.SETTINGS_GET)!()).toEqual({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: true, theme: 'auto' })
+    expect(handlers.get(IPC_CHANNELS.SETTINGS_GET)!()).toEqual({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: true, theme: 'auto', excludeEnvFiles: ['.env.example'] })
   })
 
   it('settings:set validates interval range', () => {
@@ -216,21 +242,21 @@ describe('settings IPC handlers', () => {
   })
 
   it('settings:set persists interval, updates interval and rebuilds WSL watchers', () => {
-    expect(handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { wslPollInterval: 5000 })).toEqual({ wslPollInterval: 5000, language: 'auto', autoCheckUpdates: true, theme: 'auto' })
+    expect(handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { wslPollInterval: 5000 })).toEqual({ wslPollInterval: 5000, language: 'auto', autoCheckUpdates: true, theme: 'auto', excludeEnvFiles: ['.env.example'] })
     expect(data.wslPollInterval).toBe(5000)
     expect(setPollInterval).toHaveBeenCalledWith(5000)
     expect(watchers.rebuildWsl).toHaveBeenCalledWith(data.projects)
   })
 
   it('settings:set persists language without rebuilding WSL watchers and validates values', () => {
-    expect(handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { language: 'zh' })).toEqual({ wslPollInterval: 10000, language: 'zh', autoCheckUpdates: true, theme: 'auto' })
+    expect(handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { language: 'zh' })).toEqual({ wslPollInterval: 10000, language: 'zh', autoCheckUpdates: true, theme: 'auto', excludeEnvFiles: ['.env.example'] })
     expect(data.language).toBe('zh')
     expect(langSetting).toBe('zh')
     expect(setPollInterval).not.toHaveBeenCalled()
     expect(watchers.rebuildWsl).not.toHaveBeenCalled()
 
-    expect(handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { language: 'en' })).toEqual({ wslPollInterval: 10000, language: 'en', autoCheckUpdates: true, theme: 'auto' })
-    expect(handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { language: 'auto' })).toEqual({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: true, theme: 'auto' })
+    expect(handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { language: 'en' })).toEqual({ wslPollInterval: 10000, language: 'en', autoCheckUpdates: true, theme: 'auto', excludeEnvFiles: ['.env.example'] })
+    expect(handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { language: 'auto' })).toEqual({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: true, theme: 'auto', excludeEnvFiles: ['.env.example'] })
 
     for (const bad of ['fr', 'AUTO', 1, null]) {
       expect(() => handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { language: bad })).toThrow('Language must be auto, en or zh')
@@ -242,14 +268,26 @@ describe('settings IPC handlers', () => {
   })
 
   it('settings:set validates and persists autoCheckUpdates and theme', () => {
-    const res = handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { autoCheckUpdates: false, theme: 'dark' })
-    expect(res).toEqual({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: false, theme: 'dark' })
+    const res = handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { autoCheckUpdates: false, theme: 'dark', excludeEnvFiles: ['.env.example'] })
+    expect(res).toEqual({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: false, theme: 'dark', excludeEnvFiles: ['.env.example'] })
     expect(store.load().autoCheckUpdates).toBe(false)
     expect(store.load().theme).toBe('dark')
     expect(watchers.rebuildWsl).not.toHaveBeenCalled()
 
     expect(() => handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { autoCheckUpdates: 'yes' })).toThrow('Invalid settings')
     expect(() => handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { theme: 'blue' })).toThrow('Invalid settings')
+  })
+
+  it('settings:set persists custom global excludeEnvFiles, supports clearing [], and validates types', () => {
+    const r = handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { excludeEnvFiles: [' .env.example ', '.env.*.local', '.env.example'] })
+    expect(r.excludeEnvFiles).toEqual(['.env.example', '.env.*.local'])
+    expect(data.excludeEnvFiles).toEqual(['.env.example', '.env.*.local'])
+    const cleared = handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { excludeEnvFiles: [] })
+    expect(cleared.excludeEnvFiles).toEqual([])
+    expect(handlers.get(IPC_CHANNELS.SETTINGS_GET)!().excludeEnvFiles).toEqual([])
+    for (const bad of ['.env.x', ['.env.x', 123], {}]) {
+      expect(() => handlers.get(IPC_CHANNELS.SETTINGS_SET)!(null, { excludeEnvFiles: bad })).toThrow('Exclude patterns must be a list of strings')
+    }
   })
 
   it('settings:set propagates save failure before applying side effects', () => {

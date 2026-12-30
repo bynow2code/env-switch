@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { UpdateEvent } from '../shared/types'
 import type { LanguageSetting } from '../shared/i18n'
-import type { ThemeSetting } from '../shared/types'
+import type { ProjectView, ThemeSetting } from '../shared/types'
 
 const api = {
   projects: {
@@ -12,16 +12,19 @@ const api = {
     reorder: (ids: string[]) => ipcRenderer.invoke('project:reorder', ids),
     switch: (id: string, envFileName: string) => ipcRenderer.invoke('project:switch', { id, envFileName }),
     viewFile: (id: string, fileName: string) => ipcRenderer.invoke('project:view-file', { id, fileName }),
-    saveFile: (id: string, fileName: string, content: string) => ipcRenderer.invoke('project:save-file', { id, fileName, content })
+    saveFile: (id: string, fileName: string, content: string) => ipcRenderer.invoke('project:save-file', { id, fileName, content }),
+    rename: (id: string, name: string) => ipcRenderer.invoke('project:rename', { id, name }),
+    setExcludes: (id: string, excludeEnvFiles: string[]): Promise<ProjectView> => ipcRenderer.invoke('project:set-excludes', { id, excludeEnvFiles })
   },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
-    set: (s: { wslPollInterval?: number; language?: LanguageSetting; autoCheckUpdates?: boolean; theme?: ThemeSetting }) => ipcRenderer.invoke('settings:set', s)
+    set: (s: { wslPollInterval?: number; language?: LanguageSetting; autoCheckUpdates?: boolean; theme?: ThemeSetting; excludeEnvFiles?: string[] }) => ipcRenderer.invoke('settings:set', s)
   },
   app: {
     getInfo: () => ipcRenderer.invoke('app:get-info'),
     selectFolder: () => ipcRenderer.invoke('app:select-folder'),
-    openExternal: (url: string) => ipcRenderer.invoke('app:openExternal', url)
+    openExternal: (url: string) => ipcRenderer.invoke('app:openExternal', url),
+    setTitleBarOverlay: (theme: 'light' | 'dark') => ipcRenderer.invoke('app:titlebar-overlay', theme)
   },
   update: {
     check: () => ipcRenderer.invoke('update:check'),

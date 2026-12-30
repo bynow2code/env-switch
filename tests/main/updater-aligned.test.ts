@@ -20,7 +20,8 @@ const mocks = vi.hoisted(() => {
     setFeedURL: vi.fn(),
     execFileSync: vi.fn((_a?: unknown, _b?: unknown, _c?: unknown) => undefined),
     spawn: vi.fn((_a?: unknown, _b?: unknown, _c?: unknown) => ({ on: vi.fn(), unref: vi.fn() })),
-    resolveSystemdRunPath: vi.fn((_a?: unknown) => '/usr/bin/systemd-run'),
+    existsSync: vi.fn((..._a: unknown[]) => true),
+  resolveSystemdRunPath: vi.fn((_a?: unknown) => '/usr/bin/systemd-run'),
     // 透传 input.target，验证 destination 真实传入 systemd-run（而非写死路径）
     planRelaunch: vi.fn((input: any) => ({ command: '/usr/bin/systemd-run', args: ['--user', '--collect', '--no-block', input?.target] })),
     autoUpdater: {
@@ -44,20 +45,21 @@ vi.mock('node:child_process', () => ({
 }))
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>()
-  return { ...actual, default: { ...actual, existsSync: vi.fn(() => true) } }
+  const fn = (...a: any[]) => mocks.existsSync(...a)
+  return { ...actual, existsSync: fn, default: { ...actual, existsSync: fn } }
 })
 vi.mock('../../src/main/updater/linuxRelaunch', () => ({
   resolveSystemdRunPath: (...a: any[]) => mocks.resolveSystemdRunPath(...a),
   planRelaunch: (input: any) => mocks.planRelaunch(input)
 }))
 
-import { registerWinLinuxUpdater } from '../../src/main/updater/win-linux'
+import { registerWinLinuxUpdater, runAsyncCommand } from '../../src/main/updater/win-linux'
 import { createProgress } from '../../src/main/updater/progress'
 
 function makeDeps(platform: string) {
   const handlers = new Map<string, (...a: any[]) => any>()
   const send = vi.fn()
-  const app = { getVersion: () => '1.0.0', getPath: () => '/tmp', quit: vi.fn(), releaseSingleInstanceLock: vi.fn(), getAppPath: () => '/tmp/app.asar', isPackaged: true }
+  const app = { getVersion: () => '1.0.0', getPath: () => '/tmp', quit: vi.fn(), relaunch: vi.fn(), releaseSingleInstanceLock: vi.fn(), getAppPath: () => '/tmp/app.asar', isPackaged: true }
   return {
     handlers, send, app,
     deps: {
@@ -85,6 +87,12 @@ describe('win-linux updater (aligned with easy-ops)', () => {
     mocks.autoUpdater.quitAndInstallCalled = false
     mocks.execFileSync.mockReset()
     mocks.autoUpdater.on.mockClear()
+    ;(mocks.autoUpdater as any).downloadedUpdateHelper = undefined
+    ;(mocks.autoUpdater as any).autoInstallOnAppQuit = true
+    mocks.spawn.mockReset()
+    mocks.spawn.mockImplementation(() => ({ on: vi.fn(), unref: vi.fn() }))
+    mocks.existsSync.mockReset()
+    mocks.existsSync.mockReturnValue(true)
     delete process.env.APPIMAGE
   })
   afterEach(() => {
@@ -202,16 +210,97 @@ describe('win-linux updater (aligned with easy-ops)', () => {
     expect(mocks.execFileSync).not.toHaveBeenCalled()
   })
 
-  it('Linux deb package keeps autoRunAppAfterInstall so electron-updater relaunches', () => {
+  it('Linux deb install runs async pkexec dpkg without blocking main process and relaunches only on success', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux' })
     delete process.env.APPIMAGE
-    const { deps, handlers, app } = makeDeps('linux')
+    const uidSpy = vi.spyOn(process, 'getuid').mockReturnValue(1000)
+    ;(mocks.autoUpdater as any).downloadedUpdateHelper = { file: '/tmp/cache/update.deb' }
+    const cbs: Record<string, ((...a: any[]) => void)[]> = {}
+    const fakeChild: any = {
+      stdout: { on: vi.fn() }, stderr: { on: vi.fn() }, kill: vi.fn(),
+      on: (ev: string, cb: (...a: any[]) => void) => { (cbs[ev] ||= []).push(cb); return fakeChild }
+    }
+    mocks.spawn.mockImplementation(() => fakeChild)
+    const { deps, handlers, app, send } = makeDeps('linux')
     registerWinLinuxUpdater(deps)
     handlers.get(IPC_CHANNELS.UPDATE_START)!()
-    expect(mocks.autoUpdater.autoRunAppAfterInstall).toBe(true)
-    expect(mocks.autoUpdater.quitAndInstall).toHaveBeenCalledWith(false, true)
-    expect(app.releaseSingleInstanceLock).not.toHaveBeenCalled()
-    expect(mocks.execFileSync).not.toHaveBeenCalled()
+
+    // Immediately reports installing to UI, bypasses electron-updater sync DebUpdater.quitAndInstall
+    expect(send).toHaveBeenCalledWith({ type: 'installing' })
+    expect(mocks.autoUpdater.quitAndInstall).not.toHaveBeenCalled()
+    expect(mocks.spawn).toHaveBeenCalledWith('/usr/bin/pkexec', ['dpkg', '-i', '/tmp/cache/update.deb'], expect.objectContaining({ stdio: ['ignore', 'pipe', 'pipe'] }))
+    // Disables electron-updater auto-install-on-quit hook so app.quit() never triggers a second install
+    expect(mocks.autoUpdater.autoInstallOnAppQuit).toBe(false)
+    expect(app.quit).not.toHaveBeenCalled()
+
+    // Simulate dpkg finishing -> app relaunches and quits cleanly
+    cbs['close'].forEach(cb => cb(0, null))
+    await new Promise((r) => setTimeout(r, 10))
+    expect(app.relaunch).toHaveBeenCalledTimes(1)
+    expect(app.releaseSingleInstanceLock).toHaveBeenCalledTimes(1)
+    expect(app.quit).toHaveBeenCalledTimes(1)
+    uidSpy.mockRestore()
+  })
+
+  it('Linux deb install failure or cancelled auth keeps app open, reports error, and allows retry', async () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' })
+    delete process.env.APPIMAGE
+    const uidSpy = vi.spyOn(process, 'getuid').mockReturnValue(1000)
+    ;(mocks.autoUpdater as any).downloadedUpdateHelper = { file: '/tmp/cache/update.deb' }
+    const children: any[] = []
+    mocks.spawn.mockImplementation(() => {
+      const cbs: Record<string, ((...a: any[]) => void)[]> = {}
+      const child: any = { stdout: { on: vi.fn() }, stderr: { on: vi.fn() }, kill: vi.fn(), on: (ev: string, cb: (...a: any[]) => void) => { (cbs[ev] ||= []).push(cb); return child }, cbs }
+      children.push(child)
+      return child
+    })
+    const { deps, handlers, app, send } = makeDeps('linux')
+    registerWinLinuxUpdater(deps)
+    handlers.get(IPC_CHANNELS.UPDATE_START)!()
+    children[0].cbs['close'].forEach((cb: (...a: any[]) => void) => cb(1, null))
+    await new Promise((r) => setTimeout(r, 10))
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('exit code 1') }))
+    expect(app.quit).not.toHaveBeenCalled()
+    expect(app.relaunch).not.toHaveBeenCalled()
+
+    // Retry after failure works (debInstalling guard released)
+    handlers.get(IPC_CHANNELS.UPDATE_START)!()
+    expect(children.length).toBe(2)
+    uidSpy.mockRestore()
+  })
+
+  it('Linux deb install reports missing downloaded package instead of spawning', () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' })
+    delete process.env.APPIMAGE
+    const { deps, handlers, send } = makeDeps('linux')
+    registerWinLinuxUpdater(deps)
+    handlers.get(IPC_CHANNELS.UPDATE_START)!()
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('.deb') }))
+    expect(mocks.spawn).not.toHaveBeenCalled()
+  })
+
+  it('runAsyncCommand resolves close codes, caps stderr, and kills child on timeout', async () => {
+    const fake = () => {
+      const cbs: Record<string, ((...a: any[]) => void)[]> = {}
+      return { cbs, stderr: { on: (ev: string, cb: (d: unknown) => void) => { (cbs['err'] ||= []).push(cb) } }, stdout: { on: vi.fn() }, kill: vi.fn(), on: (ev: string, cb: (...a: any[]) => void) => { (cbs[ev] ||= []).push(cb); return null } }
+    }
+    const okChild = fake()
+    const p1 = runAsyncCommand('dpkg', ['-i', '/a.deb'], 5000, (() => okChild) as any)
+    okChild.cbs['err'].forEach(cb => cb('err line'))
+    okChild.cbs['close'].forEach(cb => cb(0, null))
+    expect(await p1).toEqual({ code: 0, stderrTail: 'err line' })
+
+    const slowChild = fake()
+    const p2 = runAsyncCommand('dpkg', [], 20, (() => slowChild) as any)
+    await expect(p2).rejects.toThrow('timeout')
+    expect(slowChild.kill).toHaveBeenCalledWith('SIGKILL')
+
+    const grpChild: any = { pid: 424242, stdout: { on: vi.fn() }, stderr: { on: vi.fn() }, kill: vi.fn(), on: vi.fn() }
+    const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true)
+    const p3 = runAsyncCommand('pkexec', ['dpkg'], 15, (() => grpChild) as any)
+    await expect(p3).rejects.toThrow('timeout')
+    expect(killSpy).toHaveBeenCalledWith(-424242, 'SIGKILL')
+    killSpy.mockRestore()
   })
 
   it('Linux relaunch falls back to detached spawn when systemd-run fails', async () => {

@@ -1,6 +1,7 @@
 import type { IpcMain } from 'electron'
 import { IPC_CHANNELS, type Settings, type ThemeSetting } from '../../shared/types'
 import { isLanguageSetting, t, type AppLanguage, type LanguageSetting } from '../../shared/i18n'
+import { normalizeExcludeList, DEFAULT_EXCLUDE_ENV_FILES } from '../../shared/envFilter'
 import type { DataStore } from '../store/data'
 import type { WatcherManager } from '../services/watcher'
 
@@ -29,7 +30,8 @@ export function registerSettingsIpc(deps: SettingsIpcDeps): void {
       wslPollInterval: getPollInterval(),
       language: getLanguage(),
       autoCheckUpdates: d.autoCheckUpdates !== false,
-      theme: isTheme(d.theme) ? d.theme : 'auto'
+      theme: isTheme(d.theme) ? d.theme : 'auto',
+      excludeEnvFiles: normalizeExcludeList(d.excludeEnvFiles, DEFAULT_EXCLUDE_ENV_FILES)
     }
   }
 
@@ -42,12 +44,14 @@ export function registerSettingsIpc(deps: SettingsIpcDeps): void {
       language?: unknown
       autoCheckUpdates?: unknown
       theme?: unknown
+      excludeEnvFiles?: unknown
     }
     const hasInterval = input.wslPollInterval !== undefined
     const hasLanguage = input.language !== undefined
     const hasAutoCheck = input.autoCheckUpdates !== undefined
     const hasTheme = input.theme !== undefined
-    if (!hasInterval && !hasLanguage && !hasAutoCheck && !hasTheme) throw new Error(tr('invalidSettings'))
+    const hasExcludes = input.excludeEnvFiles !== undefined
+    if (!hasInterval && !hasLanguage && !hasAutoCheck && !hasTheme && !hasExcludes) throw new Error(tr('invalidSettings'))
 
     let interval = getPollInterval()
     if (hasInterval) {
@@ -60,12 +64,14 @@ export function registerSettingsIpc(deps: SettingsIpcDeps): void {
     if (hasLanguage && !isLanguageSetting(input.language)) throw new Error(tr('languageInvalid'))
     if (hasAutoCheck && typeof input.autoCheckUpdates !== 'boolean') throw new Error(tr('invalidSettings'))
     if (hasTheme && !isTheme(input.theme)) throw new Error(tr('invalidSettings'))
+    if (hasExcludes && (!Array.isArray(input.excludeEnvFiles) || !(input.excludeEnvFiles as unknown[]).every((x) => typeof x === 'string'))) throw new Error(t(deps.getLang ? deps.getLang() : 'en', 'excludeInvalid'))
 
     const data = store.load()
     if (hasInterval) data.wslPollInterval = interval
     if (hasLanguage) data.language = input.language as LanguageSetting
     if (hasAutoCheck) data.autoCheckUpdates = input.autoCheckUpdates as boolean
     if (hasTheme) data.theme = input.theme as ThemeSetting
+    if (hasExcludes) data.excludeEnvFiles = normalizeExcludeList(input.excludeEnvFiles)
     store.save(data)
     if (hasInterval) {
       setPollInterval(interval)

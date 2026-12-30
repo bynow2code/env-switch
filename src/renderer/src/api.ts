@@ -12,18 +12,21 @@ export const projectsApi = {
   reorder: (ids: string[]) => api.projects.reorder(ids),
   switch: (id: string, envFileName: string) => api.projects.switch(id, envFileName),
   viewFile: (id: string, fileName: string) => api.projects.viewFile(id, fileName),
-  saveFile: (id: string, fileName: string, content: string) => api.projects.saveFile(id, fileName, content)
+  saveFile: (id: string, fileName: string, content: string) => api.projects.saveFile(id, fileName, content),
+  rename: (id: string, name: string) => api.projects.rename(id, name),
+  setExcludes: (id: string, excludeEnvFiles: string[]) => api.projects.setExcludes(id, excludeEnvFiles)
 }
 
 export const settingsApi = {
   get: () => api.settings.get(),
-  set: (s: { wslPollInterval?: number; language?: LanguageSetting; autoCheckUpdates?: boolean; theme?: ThemeSetting }) => api.settings.set(s)
+  set: (s: { wslPollInterval?: number; language?: LanguageSetting; autoCheckUpdates?: boolean; theme?: ThemeSetting; excludeEnvFiles?: string[] }) => api.settings.set(s)
 }
 
 export const appApi = {
   getInfo: () => api.app.getInfo(),
   selectFolder: () => api.app.selectFolder(),
-  openExternal: (url: string) => api.app.openExternal(url)
+  openExternal: (url: string) => api.app.openExternal(url),
+  setTitleBarOverlay: (theme: 'light' | 'dark') => api.app.setTitleBarOverlay(theme)
 }
 
 export const updateApi = {

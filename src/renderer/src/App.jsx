@@ -17,7 +17,10 @@ import { CSS } from '@dnd-kit/utilities'
 import { projectsApi, settingsApi, appApi, updateApi, envEvents } from './api'
 import { toUserMessage } from './utils/toUserMessage'
 import { t, resolveLanguage, isLanguageSetting } from '../../shared/i18n'
+import { checkProjectName, MAX_PROJECT_NAME_LENGTH } from '../../shared/projectName'
+import { parseExcludeInput, DEFAULT_EXCLUDE_ENV_FILES } from '../../shared/envFilter'
 import SideBySideDiff from './SideBySideDiff'
+import ConfirmDialog from './ConfirmDialog'
 import './App.css'
 
 /**
@@ -36,6 +39,7 @@ function pickEnvFields(d) {
     appEnv: d.appEnv,
     envFiles: d.envFiles,
     activeEnvFile: d.activeEnvFile,
+    matchedEnvFiles: Array.isArray(d.matchedEnvFiles) ? d.matchedEnvFiles : [],
   }
 }
 
@@ -66,17 +70,6 @@ function SettingsIcon({ size = 18 }) {
   )
 }
 
-function InfoIcon({ size = 18 }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
-      <circle cx="12" cy="12" r="10" />
-      <line x1="12" y1="16" x2="12" y2="12" />
-      <line x1="12" y1="8" x2="12.01" y2="8" />
-    </svg>
-  )
-}
-
-// Clipboard helper shared by the card path button and App Info Copy buttons.
 /** @param {string} text */
 async function copyText(text) {
   try {
@@ -108,8 +101,11 @@ async function copyText(text) {
  * @param {{
  *   project: import('../../shared/types').ProjectView,
  *   onRequestDelete: (id: string, name: string) => void,
+ *   onRequestRename: (id: string, name: string) => void,
+ *   onRequestExcludes: (project: import('../../shared/types').ProjectView) => void,
  *   onSwitch: (id: string, file: string) => void,
  *   onViewFile: (projectId: string, fileName: string) => void,
+ *   onNotify: (text: string, ok: boolean) => void,
  *   switching: Record<string, string | null>,
  *   refreshing?: boolean,
  *   onRefresh?: (id: string, name?: string) => void,
@@ -123,8 +119,11 @@ async function copyText(text) {
 function ProjectCardView({
   project,
   onRequestDelete,
+  onRequestRename,
+  onRequestExcludes,
   onSwitch,
   onViewFile,
+  onNotify,
   switching,
   refreshing = false,
   onRefresh = () => {},
@@ -144,15 +143,21 @@ function ProjectCardView({
     >
       <div className="project-header">
         <div className="project-info">
-          <h3 className="project-name">{project.name}</h3>
+          <h3 className="project-name renameable" onClick={() => onRequestRename(project.id, project.name)} title={t(lang, 'renameTooltip')}>{project.name}</h3>
         </div>
         <div className="project-actions">
           <button
+            type="button"
             className="btn-drag"
             {...dragHandleProps}
             title={t(lang, 'dragReorder')}
+            aria-label={t(lang, 'dragReorder')}
           >
-            ⠿
+            <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14">
+              <circle cx="9" cy="6" r="1.7" /><circle cx="15" cy="6" r="1.7" />
+              <circle cx="9" cy="12" r="1.7" /><circle cx="15" cy="12" r="1.7" />
+              <circle cx="9" cy="18" r="1.7" /><circle cx="15" cy="18" r="1.7" />
+            </svg>
           </button>
           <button
             type="button"
@@ -160,29 +165,49 @@ function ProjectCardView({
             onClick={() => onRefresh(project.id, project.name)}
             disabled={refreshing}
             title={t(lang, 'refreshCard')}
+            aria-label={t(lang, 'refreshCard')}
           >
             <RefreshCwIcon size={14} />
           </button>
           <button
             type="button"
-            className="project-dir-btn"
+            className={`project-dir-btn${copied ? ' copied' : ''}`}
             title={t(lang, 'dirCopyTitle', { dir: project.dir })}
+            aria-label={t(lang, 'dirCopyTitle', { dir: project.dir })}
             onClick={async () => {
               const ok = await copyText(project.dir)
               if (ok) {
                 setCopied(true)
                 setTimeout(() => setCopied(false), 1200)
+                onNotify(t(lang, 'pathCopiedMsg'), true)
+              } else {
+                onNotify(t(lang, 'copyFailedMsg'), false)
               }
             }}
           >
-            {copied ? t(lang, 'copied') : t(lang, 'pathLabel')}
+            {copied ? (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="14" height="14"><polyline points="20 6 9 17 4 12" /></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" width="14" height="14"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" /></svg>
+            )}
           </button>
           <button
+            type="button"
+            className={`project-exclude-btn${project.excludeEnvFiles && project.excludeEnvFiles.length > 0 ? ' has-custom' : ''}`}
+            onClick={() => onRequestExcludes(project)}
+            title={t(lang, 'cardExcludeBtnTitle')}
+            aria-label={t(lang, 'cardExcludeBtnTitle')}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" width="14" height="14"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" /></svg>
+          </button>
+          <button
+            type="button"
             className="btn-delete"
             onClick={() => onRequestDelete(project.id, project.name)}
             title={t(lang, 'removeProjectTitle')}
+            aria-label={t(lang, 'removeProjectTitle')}
           >
-            {t(lang, 'removeBtn')}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" width="14" height="14"><path d="M3 6h18" /><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></svg>
           </button>
         </div>
       </div>
@@ -220,12 +245,16 @@ function ProjectCardView({
           <div className="env-file-list">
             {project.envFiles.map(file => {
               const isSwitching = switching[project.id] === file
-              // activeEnvFile is computed on the server by comparing .env md5 with each .env.xxx
-              const isActive = project.activeEnvFile === file
+              // activeEnvFile = 当前选用的配置（使用中）；matchedEnvFiles = 内容与当前 .env 一致的文件（可多个）
+              const isInUse = !!project.activeEnvFile && project.activeEnvFile === file
+              const isSameContent = Array.isArray(project.matchedEnvFiles) && project.matchedEnvFiles.includes(file)
+              const rowCls = `env-file-item${isInUse ? ' in-use' : ''}${isSameContent ? ' same-content' : ''}`
               return (
-                <div key={file} className={`env-file-item${isActive ? ' active' : ''}`}>
+                <div key={file} className={rowCls}>
                   <span className="env-file-name">{file}</span>
                   <div className="env-file-actions">
+                    {isInUse && <span className="env-tag in-use-tag" title={t(lang, 'inUseTagTitle')}>{t(lang, 'inUseBadge')}</span>}
+                    {isSameContent && <span className="env-tag match-tag" title={t(lang, 'matchContentTagTitle')}>{t(lang, 'matchContentBadge')}</span>}
                     <button
                       type="button"
                       className="btn-view-env"
@@ -238,14 +267,11 @@ function ProjectCardView({
                         <circle cx="12" cy="12" r="3" />
                       </svg>
                     </button>
-                    {isActive && (
-                      <span className="env-file-active-tag" title={t(lang, 'activeBadgeTitle')}>{t(lang, 'activeBadge')}</span>
-                    )}
                     <button
                       className={`btn-switch ${isSwitching ? 'switching' : ''}`}
                       onClick={() => onSwitch(project.id, file)}
                       disabled={!!switching[project.id]}
-                      title={isActive ? t(lang, 'reapplyTitle') : t(lang, 'switchTitle')}
+                      title={isSameContent ? t(lang, 'reapplyTitle') : t(lang, 'switchTitle')}
                     >
                       {isSwitching ? (
                         <span className="switch-dots">…</span>
@@ -277,15 +303,18 @@ function ProjectCardView({
  * @param {{
  *   project: import('../../shared/types').ProjectView,
  *   onRequestDelete: (id: string, name: string) => void,
+ *   onRequestRename: (id: string, name: string) => void,
+ *   onRequestExcludes: (project: import('../../shared/types').ProjectView) => void,
  *   onSwitch: (id: string, file: string) => void,
  *   onViewFile: (projectId: string, fileName: string) => void,
+ *   onNotify: (text: string, ok: boolean) => void,
  *   switching: Record<string, string | null>,
  *   refreshing?: boolean,
  *   onRefresh?: (id: string, name?: string) => void,
  *   lang: import('../../shared/i18n').AppLanguage
  * }} props
  */
-function SortableProjectCard({ project, onRequestDelete, onSwitch, onViewFile, switching, refreshing, onRefresh, lang }) {
+function SortableProjectCard({ project, onRequestDelete, onRequestRename, onRequestExcludes, onSwitch, onViewFile, onNotify, switching, refreshing, onRefresh, lang }) {
   const {
     attributes,
     listeners,
@@ -307,8 +336,11 @@ function SortableProjectCard({ project, onRequestDelete, onSwitch, onViewFile, s
     <ProjectCardView
       project={project}
       onRequestDelete={onRequestDelete}
+      onRequestRename={onRequestRename}
+      onRequestExcludes={onRequestExcludes}
       onSwitch={onSwitch}
       onViewFile={onViewFile}
+      onNotify={onNotify}
       switching={switching}
       refreshing={refreshing}
       onRefresh={onRefresh}
@@ -325,6 +357,16 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [showAddDialog, setShowAddDialog] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(/** @type {{ id: string, name: string } | null} */ (null))
+  const [renameTarget, setRenameTarget] = useState(/** @type {{ id: string, name: string } | null} */ (null))
+  const [renameDraft, setRenameDraft] = useState('')
+  const [renameError, setRenameError] = useState('')
+  const [renameSaving, setRenameSaving] = useState(false)
+  const [globalExcludes, setGlobalExcludes] = useState(/** @type {string[]} */ ([...DEFAULT_EXCLUDE_ENV_FILES]))
+  const [draftExcludes, setDraftExcludes] = useState(DEFAULT_EXCLUDE_ENV_FILES.join('\n'))
+  const [excludeTarget, setExcludeTarget] = useState(/** @type {import('../../shared/types').ProjectView | null} */ (null))
+  const [excludeDraft, setExcludeDraft] = useState('')
+  const [excludeSaving, setExcludeSaving] = useState(false)
+  const [excludeError, setExcludeError] = useState('')
   const [newDir, setNewDir] = useState('')
   const [error, setError] = useState('')
   const [switching, setSwitching] = useState(/** @type {Record<string, string | null>} */ ({}))
@@ -367,7 +409,10 @@ function App() {
 
   const [appVersion, setAppVersion] = useState('')
   const [appInfo, setAppInfo] = useState(/** @type {import('../../shared/types').AppInfo | null} */ (null))
-  const [showInfoModal, setShowInfoModal] = useState(false)
+  useEffect(() => {
+    // Windows 自定义合并标题栏：原生 caption 按钮颜色随当前有效主题联动
+    if (appInfo?.platform === 'win32') void appApi.setTitleBarOverlay?.(effectiveTheme)
+  }, [effectiveTheme, appInfo?.platform])
   const [manualUpdate, setManualUpdate] = useState(false)
   // updateState: idle | checking | available | not-available | downloading | downloaded | error
   const [updateState, setUpdateState] = useState('idle')
@@ -449,6 +494,7 @@ function App() {
           if (isLanguageSetting(d.language)) setLanguage(d.language)
           if (typeof d.autoCheckUpdates === 'boolean') setAutoCheckUpdates(d.autoCheckUpdates)
           if (d.theme === 'auto' || d.theme === 'light' || d.theme === 'dark') setTheme(d.theme)
+          if (Array.isArray(d.excludeEnvFiles)) setGlobalExcludes(d.excludeEnvFiles)
         }
         if (info) {
           if (info.version) setAppVersion(info.version)
@@ -463,7 +509,31 @@ function App() {
       })
   }, [])
 
+  const closeSettingsModal = () => {
+    setShowSettingsModal(false)
+    setSettingsError('')
+  }
+
+  // 弹窗支持 Esc 快捷键关闭（对比弹窗在 SideBySideDiff 内处理未保存确认；保存进行中不打断）
+  useEffect(() => {
+    const onKeyDown = (/** @type {KeyboardEvent} */ e) => {
+      if (e.key !== 'Escape') return
+      if (excludeTarget) { if (!excludeSaving) setExcludeTarget(null); return }
+      if (renameTarget) { if (!renameSaving) setRenameTarget(null); return }
+      if (deleteTarget) { setDeleteTarget(null); return }
+      if (showAddDialog) { setShowAddDialog(false); return }
+      if (showSettingsModal) {
+        if (settingsSaving) return
+        setShowSettingsModal(false)
+        setSettingsError('')
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [showAddDialog, deleteTarget, renameTarget, excludeTarget, excludeSaving, renameSaving, showSettingsModal, settingsSaving])
+
   const saveSettings = async () => {
+    const nextGlobalExcludes = parseExcludeInput(draftExcludes)
     setSettingsError('')
     const val = Number(settingsInput)
     if (!Number.isInteger(val) || val < 500 || val > 60000) {
@@ -476,12 +546,16 @@ function App() {
         wslPollInterval: val,
         language: draftLanguage,
         autoCheckUpdates: draftAutoCheck,
-        theme: draftTheme
+        theme: draftTheme,
+        excludeEnvFiles: nextGlobalExcludes
       })
       setLanguage(draftLanguage)
       setAutoCheckUpdates(draftAutoCheck)
       setTheme(draftTheme)
+      setGlobalExcludes(nextGlobalExcludes)
       setShowSettingsModal(false)
+      // 全局排除变更后立即重拉项目列表刷新各卡片 envFiles
+      void loadProjects()
       // Saving interval rebuilds WSL pollers; clear checking state so no card gets stuck spinning.
       setWslChecking({})
     } catch (e) {
@@ -531,6 +605,9 @@ function App() {
         case 'not-available':
           setUpdateState('not-available')
           break
+        case 'installing':
+          setUpdateState('installing')
+          break
         case 'downloading':
           setUpdateState('downloading')
           setUpdateProgress(Math.min(data.progress || 0, 99))
@@ -556,6 +633,7 @@ function App() {
     setDraftLanguage(language)
     setDraftTheme(theme)
     setDraftAutoCheck(autoCheckUpdates)
+    setDraftExcludes(globalExcludes.join('\n'))
     setSettingsError('')
     setShowSettingsModal(true)
   }
@@ -609,20 +687,98 @@ function App() {
     }
   }
 
-  /** @param {string} id */
-  const deleteProject = async (id) => {
+  /**
+   * @param {string} id
+   * @param {string} [name]
+   */
+  const deleteProject = async (id, name) => {
     try {
       await projectsApi.remove(id)
       setProjects(prev => prev.filter(p => p.id !== id))
+      setRefreshToast({ id: Date.now(), ok: true, text: t(lang, 'removeDoneMsg', { name: name || '' }) })
+      return true
     } catch (e) {
-      alert(tr('removeFailedPrefix') + ': ' + toUserMessage(e))
+      setRefreshToast({ id: Date.now(), ok: false, text: tr('removeFailedPrefix') + ': ' + toUserMessage(e) })
+      return false
     }
   }
 
   const confirmDelete = async () => {
     if (!deleteTarget) return
-    await deleteProject(deleteTarget.id)
-    setDeleteTarget(null)
+    if (await deleteProject(deleteTarget.id, deleteTarget.name)) setDeleteTarget(null)
+  }
+
+  /**
+   * @param {string} text
+   * @param {boolean} ok
+   */
+  const showToast = (text, ok) => {
+    setRefreshToast({ id: Date.now(), text, ok })
+  }
+
+  /**
+   * @param {string} id
+   * @param {string} name
+   */
+  const openRenameDialog = (id, name) => {
+    setRenameTarget({ id, name })
+    setRenameDraft(name)
+    setRenameError('')
+  }
+
+  const submitRename = async () => {
+    if (!renameTarget || renameSaving) return
+    const check = checkProjectName(renameDraft, projects, renameTarget.id)
+    if (!check.ok) {
+      setRenameError(t(lang, check.key))
+      return
+    }
+    if (check.value === renameTarget.name) {
+      setRenameTarget(null)
+      return
+    }
+    setRenameSaving(true)
+    setRenameError('')
+    try {
+      const updated = await projectsApi.rename(renameTarget.id, check.value)
+      applyProjectUpdate(renameTarget.id, { name: updated.name })
+      setRenameTarget(null)
+      showToast(t(lang, 'renameDoneMsg', { name: updated.name }), true)
+    } catch (e) {
+      setRenameError(toUserMessage(e))
+    } finally {
+      setRenameSaving(false)
+    }
+  }
+
+  /** @param {import('../../shared/types').ProjectView} project */
+  const openExcludeDialog = (project) => {
+    setExcludeTarget(project)
+    setExcludeDraft(Array.isArray(project.excludeEnvFiles) ? project.excludeEnvFiles.join(', ') : '')
+    setExcludeError('')
+  }
+
+  const submitExcludeDialog = async () => {
+    if (!excludeTarget || excludeSaving) return
+    const list = parseExcludeInput(excludeDraft)
+    setExcludeSaving(true)
+    setExcludeError('')
+    try {
+      const updated = await projectsApi.setExcludes(excludeTarget.id, list)
+      setProjects(prev => prev.map(p => p.id === updated.id ? updated : p))
+      setExcludeTarget(null)
+      showToast(t(lang, 'excludeSavedMsg'), true)
+    } catch (e) {
+      setExcludeError(toUserMessage(e))
+    } finally {
+      setExcludeSaving(false)
+    }
+  }
+
+  /** @param {string} path */
+  const copyInfoPath = async (path) => {
+    if (await copyText(path)) showToast(t(lang, 'pathCopiedMsg'), true)
+    else showToast(t(lang, 'copyFailedMsg'), false)
   }
 
   /**
@@ -635,7 +791,7 @@ function App() {
       const data = await projectsApi.switch(projectId, envFileName)
       applyProjectUpdate(projectId, pickEnvFields(data))
     } catch (e) {
-      alert(toUserMessage(e))
+      showToast(t(lang, 'switchFailed') + ': ' + toUserMessage(e), false)
     } finally {
       setSwitching(prev => ({ ...prev, [projectId]: null }))
     }
@@ -674,7 +830,7 @@ function App() {
   }
 
   return (
-    <div className={`app${typeof navigator !== 'undefined' && /Macintosh/.test(navigator.userAgent) ? ' is-mac' : ''}`}>
+    <div className={`app${typeof navigator !== 'undefined' && /Macintosh/.test(navigator.userAgent) ? ' is-mac' : ''}${(appInfo?.platform ? appInfo.platform === 'win32' : (typeof navigator !== 'undefined' && /Windows/.test(navigator.userAgent))) ? ' win-overlay' : ''}`}>
       <header className="app-header">
         <div className="app-header-brand">
           <img src="./logo.svg" className="brand-icon" alt="" />
@@ -690,9 +846,6 @@ function App() {
           <button className="btn-icon" onClick={openSettings} title={updateState === 'available' || updateState === 'downloaded' ? tr('updateAvailableTitle') : tr('settingsTitle')}>
             <SettingsIcon />
             {(updateState === 'available' || updateState === 'downloaded') && <span className="update-badge">!</span>}
-          </button>
-          <button className="btn-icon" onClick={() => setShowInfoModal(true)} title={tr('appInfoTitle')}>
-            <InfoIcon />
           </button>
         </div>
       </header>
@@ -724,17 +877,69 @@ function App() {
         </div>
       )}
 
-      {deleteTarget && (
+      {excludeTarget && (
         <div className="dialog-overlay">
           <div className="dialog" onClick={e => e.stopPropagation()}>
-            <h2>{tr('removeDialogTitle')}</h2>
-            <p className="confirm-text">{tr('removeConfirmBody', { name: deleteTarget.name })}</p>
+            <h2>{tr('cardExcludeTitle')}</h2>
+            <p className="settings-hint" style={{ marginBottom: 10 }}>{excludeTarget.name}</p>
+            <div className="form-group">
+              <label>{tr('cardExcludeLabel')}</label>
+              <textarea
+                className="exclude-textarea"
+                rows={4}
+                value={excludeDraft}
+                onChange={e => setExcludeDraft(e.target.value)}
+                placeholder={'.env.example\n.env.*.local'}
+                autoFocus
+              />
+              <p className="settings-hint">{tr('cardExcludeHint')}</p>
+              <p className="settings-hint">{tr('globalExcludeCurrent', { list: globalExcludes.join(', ') || '-' })}</p>
+            </div>
+            {excludeError && <div className="error-msg">{excludeError}</div>}
             <div className="dialog-actions">
-              <button className="btn-cancel" onClick={() => setDeleteTarget(null)}>{tr('cancelBtn')}</button>
-              <button className="btn-danger" onClick={confirmDelete}>{tr('removeBtn')}</button>
+              <button type="button" className="btn-cancel" onClick={() => setExcludeTarget(null)} disabled={excludeSaving}>{tr('cancelBtn')}</button>
+              <button type="button" className="btn-confirm" onClick={() => void submitExcludeDialog()} disabled={excludeSaving}>{excludeSaving ? tr('saving') : tr('saveBtn')}</button>
             </div>
           </div>
         </div>
+      )}
+
+      {renameTarget && (
+        <div className="dialog-overlay">
+          <div className="dialog" onClick={e => e.stopPropagation()}>
+            <h2>{tr('renameDialogTitle')}</h2>
+            <div className="form-group">
+              <label>{tr('projectNameLabel')}</label>
+              <input
+                type="text"
+                value={renameDraft}
+                maxLength={MAX_PROJECT_NAME_LENGTH}
+                onChange={e => { setRenameDraft(e.target.value); setRenameError('') }}
+                onKeyDown={e => { if (e.key === 'Enter') void submitRename() }}
+                autoFocus
+              />
+              <p className="settings-hint">{tr('renameHint')} ({Array.from(renameDraft).length} / {MAX_PROJECT_NAME_LENGTH})</p>
+            </div>
+            {renameError && <div className="error-msg">{renameError}</div>}
+            <div className="dialog-actions">
+              <button type="button" className="btn-cancel" onClick={() => setRenameTarget(null)} disabled={renameSaving}>{tr('cancelBtn')}</button>
+              <button type="button" className="btn-confirm" onClick={() => void submitRename()} disabled={renameSaving}>{renameSaving ? tr('saving') : tr('saveBtn')}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title={tr('removeDialogTitle')}
+          message={tr('removeConfirmSimple')}
+          detail={`${deleteTarget.name}${projects.find(p => p.id === deleteTarget.id)?.dir ? '\n' + (projects.find(p => p.id === deleteTarget.id)?.dir || '') : ''}`}
+          confirmText={tr('removeBtn')}
+          cancelText={tr('cancelBtn')}
+          danger
+          onConfirm={() => void confirmDelete()}
+          onCancel={() => setDeleteTarget(null)}
+        />
       )}
 
       <div className="project-list">
@@ -760,8 +965,11 @@ function App() {
                     key={project.id}
                     project={project}
                     onRequestDelete={(id, name) => setDeleteTarget({ id, name })}
+                    onRequestRename={openRenameDialog}
+                    onRequestExcludes={openExcludeDialog}
                     onSwitch={switchEnv}
                     onViewFile={(id, file) => openCompare(id, file, projects.find(p => p.id === id)?.envFiles || [file])}
+                    onNotify={showToast}
                     switching={switching}
                     refreshing={refreshing}
                     onRefresh={refreshCard}
@@ -776,8 +984,11 @@ function App() {
                 <ProjectCardView
                   project={activeProject}
                   onRequestDelete={() => {}}
+                  onRequestRename={() => {}}
+                  onRequestExcludes={() => {}}
                   onSwitch={switchEnv}
                   onViewFile={() => {}}
+                  onNotify={() => {}}
                   switching={switching}
                   refreshing={false}
                   onRefresh={() => {}}
@@ -790,10 +1001,18 @@ function App() {
         )}
       </div>
 
-      {showInfoModal && (
+      {showSettingsModal && (
         <div className="dialog-overlay">
-          <div className="dialog info-dialog" onClick={e => e.stopPropagation()}>
-            <h2>{tr('appInfoHeading')}</h2>
+          <div className="dialog settings-dialog" onClick={e => e.stopPropagation()}>
+            <div className="settings-dialog-head">
+              <h2>{tr('settingsTitle')}</h2>
+              <button type="button" className="dialog-close-btn" onClick={closeSettingsModal} disabled={settingsSaving} title={tr('closeBtn')} aria-label={tr('closeBtn')}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" width="15" height="15"><path d="M18 6L6 18M6 6l12 12" /></svg>
+              </button>
+            </div>
+            <div className="settings-dialog-body">
+            <div className="settings-info-section">
+              <div className="settings-section-cap">{tr('appInfoTitle')}</div>
             <div className="info-body">
               <div className="info-row">
                 <label>{tr('versionLabel')}</label>
@@ -816,7 +1035,7 @@ function App() {
                   <label>{tr('dataFileLabel')}</label>
                   <div className="info-path">
                     <span className="info-path-text">{appInfo.dataFilePath}</span>
-                    <button className="btn-copy" onClick={() => copyText(appInfo.dataFilePath)}>{tr('copyBtn')}</button>
+                    <button className="btn-copy" onClick={() => void copyInfoPath(appInfo.dataFilePath)}>{tr('copyBtn')}</button>
                   </div>
                 </div>
               )}
@@ -825,22 +1044,12 @@ function App() {
                   <label>{tr('logFileLabel')}</label>
                   <div className="info-path">
                     <span className="info-path-text">{appInfo.logFilePath}</span>
-                    <button className="btn-copy" onClick={() => copyText(appInfo.logFilePath)}>{tr('copyBtn')}</button>
+                    <button className="btn-copy" onClick={() => void copyInfoPath(appInfo.logFilePath)}>{tr('copyBtn')}</button>
                   </div>
                 </div>
               )}
             </div>
-            <div className="dialog-actions">
-              <button className="btn-cancel" onClick={() => setShowInfoModal(false)}>{tr('closeBtn')}</button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {showSettingsModal && (
-        <div className="dialog-overlay">
-          <div className="dialog settings-dialog" onClick={e => e.stopPropagation()}>
-            <h2>{tr('settingsTitle')}</h2>
             <div className="form-group">
               <label>{tr('languageLabel')}</label>
               <select
@@ -882,6 +1091,18 @@ function App() {
               />
               <p className="settings-hint">{tr('wslIntervalHint')}</p>
             </div>
+            <div className="form-group">
+              <label>{tr('globalExcludeLabel')}</label>
+              <textarea
+                className="exclude-textarea"
+                rows={3}
+                value={draftExcludes}
+                onChange={e => setDraftExcludes(e.target.value)}
+                placeholder={'.env.example\n.env.*.local'}
+                disabled={settingsSaving}
+              />
+              <p className="settings-hint">{tr('globalExcludeHint')}</p>
+            </div>
             <div className="settings-update">
               <div className="settings-update-head">
                 <span className="settings-update-title">{tr('softwareUpdateLabel')}</span>
@@ -904,13 +1125,19 @@ function App() {
                 </div>
               )}
               {updateState === 'downloaded' && <p className="update-status-line">{tr('updateDownloadedMsg', { version: updateInfo.version })}</p>}
+              {updateState === 'installing' && (
+                <div>
+                  <p className="update-status-line">{tr('updateInstallingMsg')}</p>
+                  <div className="update-progress-bar"><div className="update-progress-fill indeterminate" /></div>
+                </div>
+              )}
               {updateState === 'error' && manualUpdate && <div className="error-msg">{updateError}</div>}
               <div className="settings-update-actions">
                 {updateState === 'downloaded' ? (
                   <button type="button" className="btn-confirm" onClick={handleStartUpdate}>{tr('restartUpdateBtn')}</button>
                 ) : updateState === 'available' ? (
                   <button type="button" className="btn-confirm" onClick={handleDownloadUpdate}>{tr('downloadUpdateBtn')}</button>
-                ) : updateState !== 'downloading' ? (
+                ) : updateState !== 'downloading' && updateState !== 'installing' ? (
                   <button type="button" className="btn-confirm settings-check-btn" onClick={handleCheckUpdates} disabled={updateState === 'checking'}>{tr('checkUpdatesTitle')}</button>
                 ) : null}
               </div>
@@ -927,10 +1154,13 @@ function App() {
                 </label>
               </div>
             </div>
+            </div>
+            <div className="settings-dialog-footer">
             {settingsError && <div className="error-msg">{settingsError}</div>}
             <div className="dialog-actions">
-              <button className="btn-cancel" onClick={() => { setShowSettingsModal(false); setSettingsError(''); }} disabled={settingsSaving}>{tr('cancelBtn')}</button>
+              <button className="btn-cancel" onClick={closeSettingsModal} disabled={settingsSaving}>{tr('cancelBtn')}</button>
               <button className="btn-confirm" onClick={saveSettings} disabled={settingsSaving}>{settingsSaving ? tr('saving') : tr('saveBtn')}</button>
+            </div>
             </div>
           </div>
         </div>

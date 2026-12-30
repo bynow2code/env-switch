@@ -83,6 +83,14 @@ describe('env services', () => {
     expect(parseEnvFileNames('/p/.env.dev\n/p/.env.example\n/p/.env\n\n  /p/.env.prod  ')).toEqual(['.env.dev', '.env.prod'])
   })
 
+  it('parseEnvFileNames respects custom exclude lists and wildcards instead of hardcoded .env.example', async () => {
+    const { parseEnvFileNames } = await import('../../src/main/services/env')
+    const out = '/p/.env.example\n/p/.env.local\n/p/.env.dev.local\n/p/.env.prod'
+    expect(parseEnvFileNames(out, [])).toEqual(['.env.example', '.env.local', '.env.dev.local', '.env.prod'])
+    expect(parseEnvFileNames(out, ['.env.*.local', '.env.example'])).toEqual(['.env.local', '.env.prod'])
+    expect(parseEnvFileNames(out, ['.env.*'])).toEqual([])
+  })
+
   it('parseEnvFile strips quotes, skips comments/invalid lines, handles missing and unreadable files', async () => {
     const { parseEnvFile } = await import('../../src/main/services/env')
     const fp = path.join(tmpDir, '.env')
@@ -104,28 +112,23 @@ describe('env services', () => {
     expect(readRawFile(fp)).toBe('A=1')
   })
 
-  it('getActiveEnvFile matches by md5, breaks ties, and returns empty when no match', async () => {
-    const { getActiveEnvFile } = await import('../../src/main/services/env')
-    const projectDir = path.join(tmpDir, 'proj')
-    fs.mkdirSync(projectDir)
-    expect(getActiveEnvFile(projectDir, [], () => ({ projects: [] }))).toBe('')
-    const content = 'A=1'
-    fs.writeFileSync(path.join(projectDir, '.env'), content)
-    fs.writeFileSync(path.join(projectDir, '.env.a'), content)
-    fs.writeFileSync(path.join(projectDir, '.env.b'), content)
-    const load = () => ({ projects: [{ id: '1', name: 'p', dir: projectDir, activeEnvFile: '.env.b' }] })
-    expect(getActiveEnvFile(projectDir, ['.env.a', '.env.b'], load)).toBe('.env.b')
-    expect(getActiveEnvFile(projectDir, ['.env.a', '.env.b'], () => ({ projects: [] }))).toBe('.env.a')
-    fs.writeFileSync(path.join(projectDir, '.env'), 'A=changed')
-    expect(getActiveEnvFile(projectDir, ['.env.a', '.env.b'], load)).toBe('')
-  })
-
-  it('getActiveEnvFile does not false-positive when .env is missing but an empty .env.xxx exists', async () => {
-    const { getActiveEnvFile } = await import('../../src/main/services/env')
-    const projectDir = path.join(tmpDir, 'proj-empty')
-    fs.mkdirSync(projectDir)
-    fs.writeFileSync(path.join(projectDir, '.env.dev'), '')
-    expect(getActiveEnvFile(projectDir, ['.env.dev'], () => ({ projects: [] }))).toBe('')
+  it('getMatchedEnvFiles returns ALL files whose content matches current .env (mocked fs)', async () => {
+    const { getMatchedEnvFiles } = await import('../../src/main/services/env')
+    const files: Record<string, string> = {
+      '/p/.env': 'A=1\n',
+      '/p/.env.a': 'A=1',
+      '/p/.env.b': 'A=1\r\n',
+      '/p/.env.c': 'A=2'
+    }
+    const ex = vi.spyOn(fs, 'existsSync').mockImplementation((p: unknown) => String(p) in files)
+    const rd = vi.spyOn(fs, 'readFileSync').mockImplementation(((p: unknown) => files[String(p)] ?? '') as never)
+    expect(getMatchedEnvFiles('/p', [])).toEqual([])
+    expect(getMatchedEnvFiles('/p', ['.env.a', '.env.b', '.env.c'])).toEqual(['.env.a', '.env.b'])
+    // .env 不存在时即使有空文件也不误匹配
+    ex.mockImplementation(() => false)
+    expect(getMatchedEnvFiles('/p', ['.env.a'])).toEqual([])
+    ex.mockRestore()
+    rd.mockRestore()
   })
 
   it('md5 is stable and hashStr is deterministic', async () => {

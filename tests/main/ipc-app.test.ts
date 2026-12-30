@@ -56,3 +56,22 @@ describe('app IPC handlers', () => {
     expect(shell.openExternal).not.toHaveBeenCalled()
   })
 })
+
+describe('titlebar overlay IPC handler', () => {
+  it('updates native caption overlay colors by effective theme', async () => {
+    const handlers = new Map<string, (...a: any[]) => any>()
+    const fakeWin = { isDestroyed: () => false, setTitleBarOverlay: vi.fn() }
+    const { ipcMain } = await import('electron')
+    registerAppIpc({
+      ipcMain: { handle: (ch: string, fn: (...a: any[]) => any) => handlers.set(ch, fn) } as any,
+      getWindow: () => fakeWin as any,
+      dialog: {} as any, shell: {} as any,
+      getInfoPayload: () => ({})
+    })
+    const h = handlers.get(IPC_CHANNELS.APP_SET_TITLEBAR_OVERLAY)!
+    h(null, 'dark')
+    expect(fakeWin.setTitleBarOverlay).toHaveBeenCalledWith({ color: '#1e1e20', symbolColor: '#e5e5e7', height: 44 })
+    h(null, 'light')
+    expect(fakeWin.setTitleBarOverlay).toHaveBeenCalledWith({ color: '#f5f5f7', symbolColor: '#3a3a3c', height: 44 })
+  })
+})

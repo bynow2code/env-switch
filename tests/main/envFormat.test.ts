@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import fs from 'node:fs'
-import { parseEnvEntries, tokenizeEnvLine } from '../../src/shared/envFormat'
+import { parseEnvEntries, tokenizeEnvLine, parseEnvDoc, serializeEnvDoc } from '../../src/shared/envFormat'
 
 describe('parseEnvEntries (pure .env formatter)', () => {
   it('parses key=value pairs, skips comments/blanks/invalid lines and strips quotes', () => {
@@ -52,6 +52,16 @@ describe('tokenizeEnvLine (IDE .env syntax highlighter)', () => {
   })
 })
 
+describe('parseEnvDoc / serializeEnvDoc (lossless .env round-trip)', () => {
+  it('reconstructs original text byte-for-byte for LF, CRLF, trailing and no-trailing-newline inputs', () => {
+    const samples = ['', 'A=1', 'A=1\n', 'A=1\r\n', 'A=1\r\nB=2\r\n', 'A=1\n\n', 'A=1\r\nB=2']
+    for (const raw of samples) {
+      const d = parseEnvDoc(raw)
+      expect(serializeEnvDoc(d.lines, d.eol, d.trailing)).toBe(raw)
+    }
+  })
+})
+
 describe('parseEnvFile integration with parseEnvEntries', () => {
   afterEach(() => vi.restoreAllMocks())
   it('extracts APP_NAME and APP_ENV with legacy behavior via virtual file', async () => {
@@ -59,5 +69,23 @@ describe('parseEnvFile integration with parseEnvEntries', () => {
     vi.spyOn(fs, 'readFileSync').mockReturnValue('# c\nAPP_NAME="demo"\nAPP_ENV=dev\nBAD\n' as never)
     const { parseEnvFile } = await import('../../src/main/services/env')
     expect(parseEnvFile('/virtual/dir/config-sample')).toEqual({ APP_NAME: 'demo', APP_ENV: 'dev' })
+  })
+})
+
+describe('getMatchedEnvFiles normalized comparison', () => {
+  afterEach(() => vi.restoreAllMocks())
+  it('returns all files matching CRLF/LF-normalized content', async () => {
+    const files: Record<string, string> = {
+      '/proj/.env': 'APP_ENV=test',
+      '/proj/.env.test': 'APP_ENV=test\r\n',
+      '/proj/.env.other': 'APP_ENV=other\r\n'
+    }
+    vi.spyOn(fs, 'existsSync').mockImplementation((p: unknown) => String(p) in files)
+    vi.spyOn(fs, 'readFileSync').mockImplementation(((p: unknown) => files[String(p)] ?? '') as never)
+    const { getMatchedEnvFiles } = await import('../../src/main/services/env')
+    expect(getMatchedEnvFiles('/proj', ['.env.test', '.env.other'])).toEqual(['.env.test'])
+    // .env 不存在时返回空列表
+    vi.spyOn(fs, 'existsSync').mockImplementation((p: unknown) => String(p) !== '/proj/.env')
+    expect(getMatchedEnvFiles('/proj', ['.env.test'])).toEqual([])
   })
 })

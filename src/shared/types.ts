@@ -3,6 +3,7 @@ export interface Project {
   name: string
   dir: string
   activeEnvFile?: string
+  excludeEnvFiles?: string[]
 }
 
 export interface ProjectView {
@@ -13,6 +14,8 @@ export interface ProjectView {
   appEnv: string
   envFiles: string[]
   activeEnvFile: string
+  matchedEnvFiles?: string[]
+  excludeEnvFiles?: string[]
 }
 
 import type { LanguageSetting } from './i18n'
@@ -30,6 +33,7 @@ export interface Settings {
   language: LanguageSetting
   autoCheckUpdates: boolean
   theme: ThemeSetting
+  excludeEnvFiles: string[]
 }
 
 export interface AppData {
@@ -38,6 +42,7 @@ export interface AppData {
   language?: LanguageSetting
   autoCheckUpdates?: boolean
   theme?: ThemeSetting
+  excludeEnvFiles?: string[]
 }
 
 export interface AppInfo {
@@ -47,6 +52,7 @@ export interface AppInfo {
   logFilePath: string
   repoUrl: string
   locale: string
+  platform?: string
 }
 
 export type UpdateEvent =
@@ -54,6 +60,7 @@ export type UpdateEvent =
   | { type: 'available'; version: string; releaseNotes?: string }
   | { type: 'not-available'; version?: string }
   | { type: 'downloading'; progress: number }
+  | { type: 'installing' }
   | { type: 'downloaded'; version?: string | null }
   | { type: 'error'; message: string }
 
@@ -64,6 +71,8 @@ export const IPC_CHANNELS = {
   PROJECT_DELETE: 'project:delete',
   PROJECT_REORDER: 'project:reorder',
   PROJECT_SWITCH: 'project:switch',
+  PROJECT_RENAME: 'project:rename',
+  PROJECT_SET_EXCLUDES: 'project:set-excludes',
   PROJECT_VIEW_FILE: 'project:view-file',
   PROJECT_SAVE_FILE: 'project:save-file',
   SETTINGS_GET: 'settings:get',
@@ -71,6 +80,7 @@ export const IPC_CHANNELS = {
   APP_GET_INFO: 'app:get-info',
   APP_SELECT_FOLDER: 'app:select-folder',
   APP_OPEN_EXTERNAL: 'app:openExternal',
+  APP_SET_TITLEBAR_OVERLAY: 'app:titlebar-overlay',
   UPDATE_CHECK: 'update:check',
   UPDATE_DOWNLOAD: 'update:download',
   UPDATE_START: 'update:start'

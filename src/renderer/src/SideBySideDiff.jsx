@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { projectsApi } from './api'
 import { t } from '../../shared/i18n'
-import { alignLines, toLines, computeHunks, applyHunkLeftToRight, applyHunkRightToLeft } from '../../shared/diff'
-import { tokenizeEnvLine } from '../../shared/envFormat'
+import { alignLines, computeHunks, applyHunkLeftToRight, applyHunkRightToLeft } from '../../shared/diff'
+import { tokenizeEnvLine, parseEnvDoc, serializeEnvDoc } from '../../shared/envFormat'
 import { toUserMessage } from './utils/toUserMessage'
+import ConfirmDialog from './ConfirmDialog'
 
 /**
  * PhpStorm 风格左右并排对比编辑器：左为当前 .env，右为指定 .env.xxx，两侧可直接编辑、各自独立保存。
@@ -24,15 +25,19 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
    */
   const tr = (key, vars) => t(lang, key, vars)
   const [rightFile, setRightFile] = useState(initialRightFile)
+  const loadSeqRef = useRef(0)
   const [leftLines, setLeftLines] = useState(/** @type {string[]} */ ([]))
   const [rightLines, setRightLines] = useState(/** @type {string[]} */ ([]))
   const [savedLeft, setSavedLeft] = useState('')
   const [savedRight, setSavedRight] = useState('')
+  const [leftMeta, setLeftMeta] = useState({ eol: /** @type {'\r\n' | '\n'} */ ('\n'), trailing: false })
+  const [rightMeta, setRightMeta] = useState({ eol: /** @type {'\r\n' | '\n'} */ ('\n'), trailing: false })
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [savingSide, setSavingSide] = useState(/** @type {null | 'left' | 'right'} */ (null))
   const [errorSide, setErrorSide] = useState(/** @type {null | 'left' | 'right'} */ (null))
   const [saveError, setSaveError] = useState('')
+  const [confirmBox, setConfirmBox] = useState(/** @type {null | { title: string, message: string, detail?: string, run: () => void }} */ (null))
 
   const leftBoxRef = useRef(/** @type {HTMLDivElement | null} */ (null))
   const rightBoxRef = useRef(/** @type {HTMLDivElement | null} */ (null))
@@ -45,23 +50,28 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
    * @param {boolean} [keepLeft] 切换右侧对比文件时保留左侧未保存编辑
    */
   const loadCompare = async (rightName, keepLeft = false) => {
+    const seq = ++loadSeqRef.current
     setLoading(true)
     setLoadError('')
     setErrorSide(null)
     try {
       const d = await projectsApi.viewFile(projectId, rightName)
-      const l = toLines(d.currentContent)
-      const r = toLines(d.content)
+      if (seq !== loadSeqRef.current) return // 已有更新的加载请求，丢弃过期响应防串文件
+      const ld = parseEnvDoc(d.currentContent)
+      const rd = parseEnvDoc(d.content)
       if (!keepLeft) {
-        setLeftLines(l)
-        setSavedLeft(l.join('\n'))
+        setLeftLines(ld.lines)
+        setLeftMeta({ eol: ld.eol, trailing: ld.trailing })
+        setSavedLeft(d.currentContent)
       }
-      setRightLines(r)
-      setSavedRight(r.join('\n'))
+      setRightLines(rd.lines)
+      setRightMeta({ eol: rd.eol, trailing: rd.trailing })
+      setSavedRight(d.content)
     } catch (e) {
+      if (seq !== loadSeqRef.current) return
       setLoadError(toUserMessage(e))
     } finally {
-      setLoading(false)
+      if (seq === loadSeqRef.current) setLoading(false)
     }
   }
 
@@ -70,24 +80,44 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const leftDirty = leftLines.join('\n') !== savedLeft
-  const rightDirty = rightLines.join('\n') !== savedRight
+  const leftText = serializeEnvDoc(leftLines, leftMeta.eol, leftMeta.trailing)
+  const rightText = serializeEnvDoc(rightLines, rightMeta.eol, rightMeta.trailing)
+  const leftDirty = leftText !== savedLeft
+  const rightDirty = rightText !== savedRight
 
   const handleClose = () => {
-    if ((leftDirty || rightDirty) && !window.confirm(tr('confirmDiscardClose'))) return
+    if (leftDirty || rightDirty) {
+      const dirtyNames = [leftDirty ? '.env' : null, rightDirty ? rightFile : null].filter(Boolean).join(', ')
+      setConfirmBox({ title: tr('discardTitle'), message: tr('confirmDiscardClose'), detail: dirtyNames, run: () => onClose() })
+      return
+    }
     onClose()
   }
 
-  const handleSwitchRight = (/** @type {string} */ next) => {
-    if (next === rightFile) return
-    if (rightDirty && !window.confirm(tr('confirmDiscardSwitch'))) return
+  // Esc 与点「关闭」一致：确认框已打开时交给确认框自己处理 Esc
+  useEffect(() => {
+    const onKey = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape' && !confirmBox) handleClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const applySwitchRight = (/** @type {string} */ next) => {
     setRightFile(next)
     void loadCompare(next, true)
   }
 
+  const handleSwitchRight = (/** @type {string} */ next) => {
+    if (!next || next === rightFile) return
+    if (rightDirty) {
+      setConfirmBox({ title: tr('discardTitle'), message: tr('confirmDiscardSwitch'), detail: rightFile, run: () => applySwitchRight(next) })
+      return
+    }
+    applySwitchRight(next)
+  }
+
   const saveSide = async (/** @type {'left' | 'right'} */ side) => {
     const isLeft = side === 'left'
-    const content = (isLeft ? leftLines : rightLines).join('\n')
+    const content = isLeft ? leftText : rightText
     const targetFile = isLeft ? '.env' : rightFile
     setSavingSide(side)
     setErrorSide(null)
@@ -203,7 +233,7 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
           {isLeft ? (
             <span className="compare-pane-name">.env</span>
           ) : (
-            <select className="compare-file-select" value={rightFile} onChange={e => handleSwitchRight(e.target.value)} aria-label="compare-file-select" disabled={savingSide !== null}>
+            <select className="compare-file-select" value={rightFile} onChange={e => handleSwitchRight(e.target.value)} aria-label="compare-file-select" disabled={savingSide !== null || loading}>
               {(envFiles.length ? envFiles : [rightFile]).map(f => <option key={f} value={f}>{f}</option>)}
             </select>
           )}
@@ -215,7 +245,7 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
               onClick={() => void saveSide(side)}
               disabled={!dirty || saving || savingSide !== null || loading}
             >
-              {saving ? t(lang, 'saving') : t(lang, 'saveFileBtn', { file: isLeft ? '.env' : rightFile })}
+              {saving ? tr('saving') : tr('saveBtn')}
             </button>
           </div>
         </div>
@@ -266,8 +296,15 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
   }
 
   return (
+    <>
     <div className="dialog diff-dialog compare-dialog" onClick={e => e.stopPropagation()}>
-      <h2>{tr('compareTitle')}</h2>
+      <div className="compare-title-row">
+        <h2>{tr('compareTitle')}</h2>
+        <div className="compare-bulk-actions">
+          <button type="button" className="bulk-btn" title={tr('applyAllToLeftTitle')} onClick={() => { setLeftLines([...rightLines]); setLeftMeta({ ...rightMeta }) }} disabled={loading || savingSide !== null || leftText === rightText}>{tr('applyAllToLeft')}</button>
+          <button type="button" className="bulk-btn" title={tr('applyAllToRightTitle')} onClick={() => { setRightLines([...leftLines]); setRightMeta({ ...leftMeta }) }} disabled={loading || savingSide !== null || leftText === rightText}>{tr('applyAllToRight')}</button>
+        </div>
+      </div>
       {loading ? (
         <p>{tr('loading')}</p>
       ) : loadError ? (
@@ -305,5 +342,18 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
         <button type="button" className="btn-cancel" onClick={handleClose}>{tr('closeBtn')}</button>
       </div>
     </div>
+    {confirmBox && (
+      <ConfirmDialog
+        title={confirmBox.title}
+        message={confirmBox.message}
+        detail={confirmBox.detail}
+        confirmText={tr('discardConfirmBtn')}
+        cancelText={tr('cancelBtn')}
+        danger
+        onConfirm={() => { const run = confirmBox.run; setConfirmBox(null); run() }}
+        onCancel={() => setConfirmBox(null)}
+      />
+    )}
+    </>
   )
 }

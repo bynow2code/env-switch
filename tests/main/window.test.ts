@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   setApplicationMenu: vi.fn(),
@@ -76,3 +76,19 @@ describe('createMainWindow', () => {
     process.env.NODE_ENV = prev
   })
 })
+
+describe('createMainWindow platform titlebar styles', () => {
+  const origPlatform = process.platform
+  it('uses hidden titleBarStyle with native overlay on win32 and hiddenInset on darwin', () => {
+    const logger = { log: vi.fn() } as unknown as Parameters<typeof createMainWindow>[0]
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    createMainWindow(logger)
+    expect(mocks.BrowserWindowCtor.mock.calls.at(-1)?.[0]).toMatchObject({ titleBarStyle: 'hidden', titleBarOverlay: { height: 44 } })
+    Object.defineProperty(process, 'platform', { value: 'darwin' })
+    createMainWindow(logger)
+    expect(mocks.BrowserWindowCtor.mock.calls.at(-1)?.[0]).toMatchObject({ titleBarStyle: 'hiddenInset' })
+    Object.defineProperty(process, 'platform', { value: origPlatform })
+  })
+  afterAll(() => Object.defineProperty(process, 'platform', { value: origPlatform }))
+})
+
