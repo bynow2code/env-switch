@@ -6,6 +6,8 @@
 
 ---
 
+![EnvSwitch main window — cards showing which environment profile is in use](docs/screenshot.jpg)
+
 ## Is this for you?
 
 **EnvSwitch is a good fit if:**

@@ -6,6 +6,8 @@
 
 ---
 
+![EnvSwitch 主界面 —— 每张卡片一眼看清当前在用的环境配置](docs/screenshot.jpg)
+
 ## 这软件适合我吗？
 
 **如果你有下面的习惯，EnvSwitch 会很合你用：**
