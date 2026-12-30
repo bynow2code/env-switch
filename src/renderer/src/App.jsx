@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -374,17 +374,14 @@ function App() {
   const [wslChecking, setWslChecking] = useState(/** @type {Record<string, boolean>} */ ({}))
 
   const [settingsInput, setSettingsInput] = useState('10000')
+  const savedIntervalRef = useRef(10000)
   const [showSettingsModal, setShowSettingsModal] = useState(false)
-  const [settingsSaving, setSettingsSaving] = useState(false)
   const [settingsError, setSettingsError] = useState('')
   const [language, setLanguage] = useState(/** @type {import('../../shared/i18n').LanguageSetting} */ ('auto'))
   const [autoCheckUpdates, setAutoCheckUpdates] = useState(true)
-  const [draftAutoCheck, setDraftAutoCheck] = useState(true)
   const [theme, setTheme] = useState(/** @type {import('../../shared/types').ThemeSetting} */ ('auto'))
-  const [draftTheme, setDraftTheme] = useState(/** @type {import('../../shared/types').ThemeSetting} */ ('auto'))
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
-  const activeThemeSetting = showSettingsModal ? draftTheme : theme
-  const effectiveTheme = activeThemeSetting === 'auto' ? (systemDark ? 'dark' : 'light') : activeThemeSetting
+  const effectiveTheme = theme === 'auto' ? (systemDark ? 'dark' : 'light') : theme
   useEffect(() => {
     document.documentElement.dataset.theme = effectiveTheme
   }, [effectiveTheme])
@@ -395,9 +392,8 @@ function App() {
     mql.addEventListener('change', onChange)
     return () => mql.removeEventListener?.('change', onChange)
   }, [])
-  const [draftLanguage, setDraftLanguage] = useState(/** @type {import('../../shared/i18n').LanguageSetting} */ ('auto'))
   const [appLocale, setAppLocale] = useState(typeof navigator !== 'undefined' ? navigator.language || 'en' : 'en')
-  const lang = resolveLanguage(showSettingsModal ? draftLanguage : language, appLocale)
+  const lang = resolveLanguage(language, appLocale)
   /**
    * @param {import('../../shared/i18n').MessageKey} key
    * @param {Record<string, string | number>} [vars]
@@ -487,7 +483,7 @@ function App() {
     Promise.all([settingsApi.get().catch(() => null), appApi.getInfo().catch(() => null)])
       .then(([d, info]) => {
         if (d) {
-          if (typeof d.wslPollInterval === 'number') setSettingsInput(String(d.wslPollInterval))
+          if (typeof d.wslPollInterval === 'number') { savedIntervalRef.current = d.wslPollInterval; setSettingsInput(String(d.wslPollInterval)) }
           if (isLanguageSetting(d.language)) setLanguage(d.language)
           if (typeof d.autoCheckUpdates === 'boolean') setAutoCheckUpdates(d.autoCheckUpdates)
           if (d.theme === 'auto' || d.theme === 'light' || d.theme === 'dark') setTheme(d.theme)
@@ -506,12 +502,48 @@ function App() {
       })
   }, [])
 
+  const persistSettings = async (/** @type {Parameters<typeof settingsApi.set>[0]} */ patch, /** @type {(() => void) | undefined} */ onSaved = undefined) => {
+    setSettingsError('')
+    try {
+      await settingsApi.set(patch)
+      onSaved?.()
+    } catch (e) {
+      setSettingsError(toUserMessage(e))
+    }
+  }
+
+  const commitExcludes = () => {
+    const next = parseExcludeInput(draftExcludes)
+    if (next.join('\n') === globalExcludes.join('\n')) return
+    void persistSettings({ excludeEnvFiles: next }, () => {
+      setGlobalExcludes(next)
+      void loadProjects()
+    })
+  }
+
+  const commitInterval = () => {
+    const val = Number(settingsInput)
+    if (!Number.isInteger(val) || val < 500 || val > 60000) {
+      setSettingsError(tr('intervalInvalid'))
+      return
+    }
+    if (val === savedIntervalRef.current) return
+    void persistSettings({ wslPollInterval: val }, () => {
+      savedIntervalRef.current = val
+      setSettingsInput(String(val))
+      setWslChecking({})
+    })
+  }
+
   const closeSettingsModal = () => {
+    commitExcludes()
+    commitInterval()
+    setSettingsInput(String(savedIntervalRef.current))
     setShowSettingsModal(false)
     setSettingsError('')
   }
 
-  // 弹窗支持 Esc 快捷键关闭（对比弹窗在 SideBySideDiff 内处理未保存确认；保存进行中不打断）
+  // 弹窗支持 Esc 快捷键关闭（对比弹窗在 SideBySideDiff 内处理未保存确认）
   useEffect(() => {
     const onKeyDown = (/** @type {KeyboardEvent} */ e) => {
       if (e.key !== 'Escape') return
@@ -519,48 +551,11 @@ function App() {
       if (renameTarget) { if (!renameSaving) setRenameTarget(null); return }
       if (deleteTarget) { setDeleteTarget(null); return }
       if (showAddDialog) { setShowAddDialog(false); return }
-      if (showSettingsModal) {
-        if (settingsSaving) return
-        setShowSettingsModal(false)
-        setSettingsError('')
-      }
+      if (showSettingsModal) closeSettingsModal()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [showAddDialog, deleteTarget, renameTarget, excludeTarget, excludeSaving, renameSaving, showSettingsModal, settingsSaving])
-
-  const saveSettings = async () => {
-    const nextGlobalExcludes = parseExcludeInput(draftExcludes)
-    setSettingsError('')
-    const val = Number(settingsInput)
-    if (!Number.isInteger(val) || val < 500 || val > 60000) {
-      setSettingsError(tr('intervalInvalid'))
-      return
-    }
-    setSettingsSaving(true)
-    try {
-      await settingsApi.set({
-        wslPollInterval: val,
-        language: draftLanguage,
-        autoCheckUpdates: draftAutoCheck,
-        theme: draftTheme,
-        excludeEnvFiles: nextGlobalExcludes
-      })
-      setLanguage(draftLanguage)
-      setAutoCheckUpdates(draftAutoCheck)
-      setTheme(draftTheme)
-      setGlobalExcludes(nextGlobalExcludes)
-      setShowSettingsModal(false)
-      // 全局排除变更后立即重拉项目列表刷新各卡片 envFiles
-      void loadProjects()
-      // Saving interval rebuilds WSL pollers; clear checking state so no card gets stuck spinning.
-      setWslChecking({})
-    } catch (e) {
-      setSettingsError(toUserMessage(e))
-    } finally {
-      setSettingsSaving(false)
-    }
-  }
+  })
 
   useEffect(() => {
     loadProjects()
@@ -627,10 +622,8 @@ function App() {
   }, [])
 
   const openSettings = () => {
-    setDraftLanguage(language)
-    setDraftTheme(theme)
-    setDraftAutoCheck(autoCheckUpdates)
     setDraftExcludes(globalExcludes.join('\n'))
+    setSettingsInput(String(savedIntervalRef.current))
     setSettingsError('')
     setShowSettingsModal(true)
   }
@@ -1022,7 +1015,7 @@ function App() {
           <div className="dialog settings-dialog" onClick={e => e.stopPropagation()}>
             <div className="settings-dialog-head">
               <h2>{tr('settingsTitle')}</h2>
-              <button type="button" className="dialog-close-btn" onClick={closeSettingsModal} disabled={settingsSaving} title={tr('closeBtn')} aria-label={tr('closeBtn')}>
+              <button type="button" className="dialog-close-btn" onClick={closeSettingsModal} title={tr('closeBtn')} aria-label={tr('closeBtn')}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" width="15" height="15"><path d="M18 6L6 18M6 6l12 12" /></svg>
               </button>
             </div>
@@ -1069,9 +1062,8 @@ function App() {
             <div className="form-group">
               <label>{tr('languageLabel')}</label>
               <select
-                value={draftLanguage}
-                onChange={e => { if (isLanguageSetting(e.target.value)) setDraftLanguage(e.target.value) }}
-                disabled={settingsSaving}
+                value={language}
+                onChange={e => { if (isLanguageSetting(e.target.value)) { const v = e.target.value; setLanguage(v); void persistSettings({ language: v }) } }}
               >
                 <option value="auto">{tr('languageAuto')}</option>
                 <option value="zh">中文</option>
@@ -1085,9 +1077,8 @@ function App() {
                   <button
                     key={v}
                     type="button"
-                    className={`seg-btn${draftTheme === v ? ' active' : ''}`}
-                    onClick={() => setDraftTheme(v)}
-                    disabled={settingsSaving}
+                    className={`seg-btn${theme === v ? ' active' : ''}`}
+                    onClick={() => { setTheme(v); void persistSettings({ theme: v }) }}
                   >
                     {v === 'auto' ? tr('themeAuto') : v === 'light' ? tr('themeLight') : tr('themeDark')}
                   </button>
@@ -1103,7 +1094,8 @@ function App() {
                 step="100"
                 value={settingsInput}
                 onChange={e => setSettingsInput(e.target.value)}
-                disabled={settingsSaving}
+                onBlur={commitInterval}
+                onKeyDown={e => { if (e.key === 'Enter') commitInterval() }}
               />
               <p className="settings-hint">{tr('wslIntervalHint')}</p>
             </div>
@@ -1114,8 +1106,8 @@ function App() {
                 rows={3}
                 value={draftExcludes}
                 onChange={e => setDraftExcludes(e.target.value)}
+                onBlur={commitExcludes}
                 placeholder={'.env.example\n.env.*.local'}
-                disabled={settingsSaving}
               />
               <p className="settings-hint">{tr('globalExcludeHint')}</p>
             </div>
@@ -1163,20 +1155,17 @@ function App() {
                   <input
                     type="checkbox"
                     className="switch-toggle"
-                    checked={draftAutoCheck}
-                    onChange={e => setDraftAutoCheck(e.target.checked)}
-                    disabled={settingsSaving}
+                    checked={autoCheckUpdates}
+                    onChange={e => { setAutoCheckUpdates(e.target.checked); void persistSettings({ autoCheckUpdates: e.target.checked }) }}
                   />
                 </label>
               </div>
             </div>
             </div>
             <div className="settings-dialog-footer">
-            {settingsError && <div className="error-msg">{settingsError}</div>}
-            <div className="dialog-actions">
-              <button className="btn-cancel" onClick={closeSettingsModal} disabled={settingsSaving}>{tr('cancelBtn')}</button>
-              <button className="btn-confirm" onClick={saveSettings} disabled={settingsSaving}>{settingsSaving ? tr('saving') : tr('saveBtn')}</button>
-            </div>
+              {settingsError
+                ? <div className="error-msg">{settingsError}</div>
+                : <p className="settings-hint settings-autosave-hint">{tr('settingsAutoSaveHint')}</p>}
             </div>
           </div>
         </div>

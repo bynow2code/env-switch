@@ -144,11 +144,11 @@ Hover over the small icons on a card to see what each one does:
 
 ### 5. Settings (gear icon)
 
-Click the **gear icon** (**Settings**) at the top-left. Everything is grouped in one scrolling panel with **Cancel** / **Save** always visible at the bottom (press **Esc** or the **`×`** at the top-right to close without saving):
+Click the **gear icon** (**Settings**) at the top-left. Everything is in one scrolling panel with a **`×`** close button at the top-right (or press **Esc**). **There is no Save button — changes are saved and take effect automatically** (language, theme and the auto-update switch apply the moment you pick them; text boxes such as WSL interval and global exclusions apply when you click outside them or press Enter):
 
 - **App info (top of Settings):** version number, plus the locations of your **Data File** and **Log File** with one-click **Copy** buttons — handy if you ever want to back up your settings or send logs to the author for help.
 - **Language:** Auto (follow system) / English / 中文.
-- **Appearance:** Auto (follow system light/dark) / Light / Dark. You preview themes immediately; **Cancel** or closing with **`×` / Esc** puts your previous theme back.
+- **Appearance:** Auto (follow system light/dark) / Light / Dark. Selecting one switches and remembers the theme right away.
 - **WSL auto-check interval (ms):** how often WSL folders are checked for changes. Default `10000` (10 seconds) works well for most people.
 - **Global excluded env files:** which `.env.xxx` filenames are hidden from all cards (default `.env.example`).
 - **Software update:** check, download, and restart to install updates, plus the **Check for updates on launch** switch (on by default).

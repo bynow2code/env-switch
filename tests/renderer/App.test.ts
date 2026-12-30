@@ -425,9 +425,9 @@ describe('App component', () => {
     mocks.projectsList.mockResolvedValue([{ ...makeProject('1', 'demo'), envFiles: ['.env.dev', '.env.example'] }])
     fireEvent.click(screen.getByTitle('Settings'))
     const input = await screen.findByDisplayValue('.env.example')
-    fireEvent.change(input, { target: { value: '' } }) // clear global exclusions -> .env.example no longer hidden
-    fireEvent.click(screen.getByText('Save'))
-    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith(expect.objectContaining({ excludeEnvFiles: [] })))
+    fireEvent.change(input, { target: { value: '' } }) // clear global exclusions -> auto-applies on blur
+    fireEvent.blur(input)
+    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith({ excludeEnvFiles: [] }))
     await waitFor(() => expect(mocks.projectsList).toHaveBeenCalled())
     expect(await screen.findByText('.env.example')).toBeTruthy()
   })
@@ -446,24 +446,24 @@ describe('App component', () => {
     expect(await screen.findByText('Exclude settings saved')).toBeTruthy()
   })
 
-  it('Settings modal has always-visible top-right × close and pinned footer Save/Cancel (no scroll needed)', async () => {
+  it('Settings modal has top-right × close, no Save/Cancel buttons, and applies changes immediately', async () => {
     const C = await freshApp()
     const { container } = render(h(C))
     await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
     fireEvent.click(screen.getByTitle('Settings'))
     await waitFor(() => expect(screen.getByTitle('Close')).toBeTruthy())
-    // Footer Save & Cancel are in fixed footer, outside scrollable body
     const footer = container.querySelector('.settings-dialog-footer') as HTMLElement
-    expect(within(footer).getByText('Save')).toBeTruthy()
-    expect(within(footer).getByText('Cancel')).toBeTruthy()
-    expect(container.querySelector('.settings-dialog-body')?.contains(footer)).toBe(false)
+    expect(within(footer).queryByRole('button')).toBeNull()
+    expect(within(container.querySelector('.settings-dialog') as HTMLElement).queryByText('Save')).toBeNull()
+    expect(within(container.querySelector('.settings-dialog') as HTMLElement).queryByText('Cancel')).toBeNull()
 
-    // Preview dark theme then close via × -> reverts to saved theme and closes modal
+    // Dark theme applies and persists immediately; closing via × keeps it applied
     fireEvent.click(within(container.querySelector('.settings-dialog') as HTMLElement).getByText('Dark'))
     expect(document.documentElement.dataset.theme).toBe('dark')
+    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith({ theme: 'dark' }))
     fireEvent.click(screen.getByTitle('Close'))
     expect(screen.queryByTitle('Close')).toBeNull()
-    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(document.documentElement.dataset.theme).toBe('dark')
   })
 
   it('supports Escape to close all modal types with same semantics as Cancel/close buttons', async () => {
@@ -495,14 +495,15 @@ describe('App component', () => {
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByText('Custom Excluded Files')).toBeNull()
 
-    // 5. Settings modal via Esc reverts unsaved preview like Cancel
+    // 5. Settings modal via Esc closes without reverting already-applied theme
     fireEvent.click(screen.getByTitle('Settings'))
     await waitFor(() => expect(screen.getByTitle('Close')).toBeTruthy())
     fireEvent.click(screen.getByText('Dark'))
     expect(document.documentElement.dataset.theme).toBe('dark')
+    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith({ theme: 'dark' }))
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByTitle('Close')).toBeNull()
-    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(document.documentElement.dataset.theme).toBe('dark')
   })
 
   it('Escape on compare modal closes cleanly when unmodified and asks confirm when dirty', async () => {
@@ -652,7 +653,7 @@ describe('App component', () => {
     expect(inUseRow?.querySelector('.env-file-name')?.textContent).toBe('.env.test')
   })
 
-  it('opens Settings, validates and saves interval', async () => {
+  it('opens Settings, validates and auto-saves interval on blur without Save button', async () => {
     const C = await freshApp()
     render(h(C))
     await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
@@ -661,18 +662,24 @@ describe('App component', () => {
     const input = screen.getByRole('spinbutton') as HTMLInputElement
     expect(input.value).toBe('10000')
     fireEvent.change(input, { target: { value: '100' } })
-    fireEvent.click(screen.getByText('Save'))
+    fireEvent.blur(input)
     expect(screen.getByText('Interval must be an integer between 500 and 60000 ms.')).toBeTruthy()
+    expect(mocks.settingsSet).not.toHaveBeenCalled()
     fireEvent.change(input, { target: { value: '5000' } })
-    fireEvent.click(screen.getByText('Save'))
-    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith(expect.objectContaining({ wslPollInterval: 5000 })))
-    await waitFor(() => expect(screen.queryByRole('spinbutton')).toBeNull())
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith({ wslPollInterval: 5000 }))
+    expect(screen.getByRole('spinbutton')).toBeTruthy()
+    // Dirty interval committed even on Escape close (no blur beforehand)
+    fireEvent.change(input, { target: { value: '7000' } })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('spinbutton')).toBeNull()
+    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith({ wslPollInterval: 7000 }))
   })
 
-  it('supports auto, Chinese and English switching in Settings with live preview and cancel', async () => {
+  it('applies Chinese and English switching in Settings immediately without Save and persists', async () => {
     const C = await freshApp()
     mocks.settingsGet.mockResolvedValue({ wslPollInterval: 10000, language: 'auto' })
-    mocks.settingsSet.mockResolvedValue({ wslPollInterval: 10000, language: 'zh' })
+    mocks.settingsSet.mockImplementation(async (s) => ({ wslPollInterval: 10000, language: s.language || 'auto' }))
     render(h(C))
     await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
     fireEvent.click(screen.getByTitle('Settings'))
@@ -681,20 +688,19 @@ describe('App component', () => {
 
     fireEvent.change(select, { target: { value: 'zh' } })
     expect(screen.getByText('界面语言')).toBeTruthy()
-    expect(screen.getByText('保存')).toBeTruthy()
+    expect(screen.queryByText('保存')).toBeNull()
+    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith({ language: 'zh' }))
 
-    // Cancel reverts live preview back to saved language
-    fireEvent.click(screen.getByText('取消'))
+    // Close via Esc keeps Chinese applied
+    fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByText('界面语言')).toBeNull()
-    expect(screen.getByTitle('Settings')).toBeTruthy()
-
-    // Re-open, pick Chinese, save -> persisted via settings:set and UI stays Chinese
-    fireEvent.click(screen.getByTitle('Settings'))
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'zh' } })
-    fireEvent.click(screen.getByText('保存'))
-    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith(expect.objectContaining({ wslPollInterval: 10000, language: 'zh' })))
-    await waitFor(() => expect(screen.queryByText('界面语言')).toBeNull())
     expect(screen.getByTitle('添加项目')).toBeTruthy()
+
+    // Switch back to English immediately
+    fireEvent.click(screen.getByTitle('设置'))
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'en' } })
+    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith({ language: 'en' }))
+    expect(screen.getByTitle('Settings')).toBeTruthy()
   })
 
   it('defaults to auto and follows system locale for Chinese users', async () => {
@@ -716,7 +722,7 @@ describe('App component', () => {
     fireEvent.click(screen.getByTitle('Settings'))
     const input = await screen.findByRole('spinbutton')
     fireEvent.change(input, { target: { value: '5000' } })
-    fireEvent.click(screen.getByText('Save'))
+    fireEvent.blur(input)
     await waitFor(() => expect(screen.getByText('bad interval')).toBeTruthy())
   })
 
@@ -817,7 +823,7 @@ describe('App component', () => {
     expect(await screen.findByText('Refresh failed. Please try again.')).toBeTruthy()
   })
 
-  it('theme defaults to auto (light/dark), previews in Settings and persists on Save', async () => {
+  it('theme defaults to auto (light/dark) and applies + persists immediately in Settings', async () => {
     const C = await freshApp()
     render(h(C))
     await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
@@ -826,17 +832,13 @@ describe('App component', () => {
     fireEvent.click(screen.getByTitle('Settings'))
     fireEvent.click(screen.getByText('Dark'))
     expect(document.documentElement.dataset.theme).toBe('dark')
-    fireEvent.click(screen.getByText('Cancel'))
-    expect(document.documentElement.dataset.theme).toBe('light')
+    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith({ theme: 'dark' }))
 
-    fireEvent.click(screen.getByTitle('Settings'))
-    fireEvent.click(screen.getByText('Dark'))
-    fireEvent.click(screen.getByText('Save'))
-    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith(expect.objectContaining({ theme: 'dark' })))
+    fireEvent.keyDown(window, { key: 'Escape' })
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
 
-  it('autoCheckUpdates toggle in Settings is persisted on Save', async () => {
+  it('autoCheckUpdates toggle in Settings is applied and persisted immediately', async () => {
     const C = await freshApp()
     mocks.settingsGet.mockResolvedValue({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: true, theme: 'auto' })
     render(h(C))
@@ -846,8 +848,7 @@ describe('App component', () => {
     expect(cb.checked).toBe(true)
     fireEvent.click(cb)
     expect(cb.checked).toBe(false)
-    fireEvent.click(screen.getByText('Save'))
-    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith(expect.objectContaining({ autoCheckUpdates: false })))
+    await waitFor(() => expect(mocks.settingsSet).toHaveBeenCalledWith({ autoCheckUpdates: false }))
   })
 
   it('handles env-changed / checking / checked events', async () => {
