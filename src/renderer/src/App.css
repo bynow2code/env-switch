@@ -2108,3 +2108,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   margin: 0;
   text-align: center;
 }
+
+.compare-grid.edit-only-grid {
+  display: block;
+}

@@ -122,6 +122,8 @@ Good to know:
 
 Click the **eye icon** on the `.env.xxx` row you want to compare to open the **Compare & Edit** window (left is current `.env`, right is that row's file).
 
+Want to edit `.env` by itself — especially when a project has no `.env.xxx` files at all (or doesn't even have a `.env` yet)? Click the small **pencil icon** on the card's `.env` panel header to open a single-pane `.env` editor. Nothing is written until you click **Save** (and if `.env` didn't exist, saving creates it).
+
 Inside the comparison window:
 - **Left side** is always your current `.env`. **Right side** is the selected `.env.xxx` — switch it any time using the dropdown in the right pane's header.
 - Lines are colored like in a code editor (keys, values, comments), and added/removed/changed lines are highlighted in green and red.

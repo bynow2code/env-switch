@@ -103,7 +103,10 @@ export function registerProjectIpc(deps: ProjectIpcDeps): void {
     if (!p) throw new Error(tr('projectNotFound'))
     assertSafeChildName(fileName, lang())
     const fp = path.join(p.dir, fileName)
-    if (!fs.existsSync(fp)) throw new Error(t(getLang ? getLang() : 'en', 'fileNotFound', { file: fileName }))
+    if (!fs.existsSync(fp)) {
+      if (fileName === '.env') return { fileName: '.env', content: '', currentContent: '' }
+      throw new Error(t(getLang ? getLang() : 'en', 'fileNotFound', { file: fileName }))
+    }
     // 限制单文件预览大小，避免误把超大文件读进内存卡死界面
     if (fs.statSync(fp).size > 1024 * 1024) throw new Error(t(getLang ? getLang() : 'en', 'fileTooLarge'))
     const currentPath = path.join(p.dir, '.env')

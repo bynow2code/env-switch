@@ -169,6 +169,35 @@ describe('App component', () => {
     await waitFor(() => expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('.env.prod'))
   })
 
+  it('edits .env alone via pencil icon even when no .env.xxx files exist, saving only on Save and confirming dirty Esc', async () => {
+    const C = await freshApp([{ ...makeProject('1', 'demo'), envFiles: [], activeEnvFile: '', appName: '', appEnv: '' }])
+    mocks.projectsViewFile.mockResolvedValue({ fileName: '.env', content: 'FOO=bar\n', currentContent: 'FOO=bar\n' })
+    const { container } = render(h(C))
+    await waitFor(() => expect(screen.getByText('demo')).toBeTruthy())
+    const editBtn = container.querySelector('.edit-env-btn') as HTMLButtonElement
+    expect(editBtn).toBeTruthy()
+    fireEvent.click(editBtn)
+
+    await waitFor(() => expect(screen.getByText('Edit .env')).toBeTruthy())
+    expect(mocks.projectsViewFile).toHaveBeenCalledWith('1', '.env')
+    expect(container.querySelectorAll('.compare-pane').length).toBe(1)
+    expect(container.querySelector('.merge-gutter')).toBeNull()
+    expect(screen.queryByText('Copy all to right')).toBeNull()
+
+    const input = document.querySelector('.compare-pane input') as HTMLInputElement
+    fireEvent.change(input, { target: { value: 'FOO=changed' } })
+    expect(container.querySelectorAll('.cmp-hl .tok-key').length).toBeGreaterThan(0)
+    fireEvent.click(sideSave('left'))
+    await waitFor(() => expect(mocks.projectsSaveFile).toHaveBeenCalledWith('1', '.env', 'FOO=changed\n'))
+
+    // Dirty again then Esc -> confirm dialog, Discard closes modal
+    fireEvent.change(document.querySelector('.compare-pane input') as HTMLInputElement, { target: { value: 'FOO=draft2' } })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(document.querySelector('.confirm-dialog')).toBeTruthy()
+    fireEvent.click(document.querySelector('.confirm-dialog .confirm-btn-danger') as HTMLButtonElement)
+    expect(screen.queryByText('Edit .env')).toBeNull()
+  })
+
   it('left side edits only save current .env and Enter inserts a new line', async () => {
     const C = await freshApp([makeProject('1', 'demo')])
     const { container } = render(h(C))
@@ -190,8 +219,8 @@ describe('App component', () => {
     const C = await freshApp([makeProject('1', 'demo')])
     const { container } = render(h(C))
     await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
-    // Current banner has no extra Compare action button; comparison opens via row eye icon
-    expect(container.querySelector('.env-current-head')?.querySelector('button')).toBeNull()
+    // Current banner has no Compare text button; comparison opens via row eye icon (pencil icon edits .env alone)
+    expect(screen.queryByRole('button', { name: 'Compare' })).toBeNull()
     expect(screen.queryByLabelText(/Edit current \.env/)).toBeNull()
     fireEvent.click(screen.getByLabelText('View config: .env.dev'))
     await waitFor(() => expect(container.querySelectorAll('.compare-pane').length).toBe(2))

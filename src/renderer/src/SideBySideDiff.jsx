@@ -15,10 +15,11 @@ import ConfirmDialog from './ConfirmDialog'
  *   lang: import('../../shared/i18n').AppLanguage,
  *   onClose: () => void,
  *   onSaved: (projectId: string) => void,
- *   onToast: (text: string, ok: boolean) => void
+ *   onToast: (text: string, ok: boolean) => void,
+ *   editOnly?: boolean
  * }} props
  */
-export default function SideBySideDiff({ projectId, initialRightFile, envFiles, lang, onClose, onSaved, onToast }) {
+export default function SideBySideDiff({ projectId, initialRightFile, envFiles, lang, onClose, onSaved, onToast, editOnly = false }) {
   /**
    * @param {import('../../shared/i18n').MessageKey} key
    * @param {Record<string, string | number>} [vars]
@@ -55,6 +56,15 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
     setLoadError('')
     setErrorSide(null)
     try {
+      if (editOnly) {
+        const d = await projectsApi.viewFile(projectId, '.env')
+        if (seq !== loadSeqRef.current) return
+        const ld = parseEnvDoc(d.content)
+        setLeftLines(ld.lines)
+        setLeftMeta({ eol: ld.eol, trailing: ld.trailing })
+        setSavedLeft(d.content)
+        return
+      }
       const d = await projectsApi.viewFile(projectId, rightName)
       if (seq !== loadSeqRef.current) return // 已有更新的加载请求，丢弃过期响应防串文件
       const ld = parseEnvDoc(d.currentContent)
@@ -76,7 +86,7 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
   }
 
   useEffect(() => {
-    void loadCompare(initialRightFile)
+    void loadCompare(editOnly ? '.env' : initialRightFile)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -227,6 +237,7 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
     const isLeft = side === 'left'
     const dirty = isLeft ? leftDirty : rightDirty
     const saving = savingSide === side
+    const paneRows = editOnly && isLeft ? leftLines.map((val, i) => ({ left: val, right: val, lIdx: i, rIdx: i, lNo: i + 1, rNo: i + 1 })) : viewRows
     return (
       <div className="compare-pane">
         <div className="compare-pane-head">
@@ -255,7 +266,7 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
           ref={isLeft ? leftBoxRef : rightBoxRef}
           onScroll={syncScroll}
         >
-          {viewRows.map((r, rowIdx) => {
+          {paneRows.map((r, rowIdx) => {
             const val = isLeft ? r.left : r.right
             const idx = isLeft ? r.lIdx : r.rIdx
             // 左右相等普通；不等时左侧非空标红、右侧非空标绿，空位显示斜纹占位行
@@ -299,19 +310,23 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
     <>
     <div className="dialog diff-dialog compare-dialog" onClick={e => e.stopPropagation()}>
       <div className="compare-title-row">
-        <h2>{tr('compareTitle')}</h2>
+        <h2>{editOnly ? tr('editEnvTitle') : tr('compareTitle')}</h2>
+        {!editOnly && (
         <div className="compare-bulk-actions">
           <button type="button" className="bulk-btn" title={tr('applyAllToLeftTitle')} onClick={() => { setLeftLines([...rightLines]); setLeftMeta({ ...rightMeta }) }} disabled={loading || savingSide !== null || leftText === rightText}>{tr('applyAllToLeft')}</button>
           <button type="button" className="bulk-btn" title={tr('applyAllToRightTitle')} onClick={() => { setRightLines([...leftLines]); setRightMeta({ ...leftMeta }) }} disabled={loading || savingSide !== null || leftText === rightText}>{tr('applyAllToRight')}</button>
         </div>
+        )}
       </div>
       {loading ? (
         <p>{tr('loading')}</p>
       ) : loadError ? (
         <div className="error-msg">{loadError}</div>
       ) : (
-        <div className="compare-grid">
+        <div className={`compare-grid${editOnly ? ' edit-only-grid' : ''}`}>
           {renderPane('left')}
+          {!editOnly && (
+          <>
           <div className="merge-gutter">
             <div className="merge-gutter-head" />
             <div className="merge-gutter-body" ref={midBoxRef} onScroll={syncScroll}>
@@ -335,9 +350,11 @@ export default function SideBySideDiff({ projectId, initialRightFile, envFiles, 
             </div>
           </div>
           {renderPane('right')}
+          </>
+          )}
         </div>
       )}
-      <p className="settings-hint" style={{ marginTop: 10 }}>{tr('compareHint')}</p>
+      <p className="settings-hint" style={{ marginTop: 10 }}>{editOnly ? tr('editEnvHint') : tr('compareHint')}</p>
       <div className="dialog-actions">
         <button type="button" className="btn-cancel" onClick={handleClose}>{tr('closeBtn')}</button>
       </div>

@@ -127,6 +127,12 @@ describe('project IPC handlers', () => {
     expect(() => handlers.get(IPC_CHANNELS.PROJECT_VIEW_FILE)!(null, { id: '1', fileName: '.env.missing' })).toThrow('.env.missing does not exist')
   })
 
+  it('project:view-file returns empty content for missing .env (allows creating new) while .env.xxx missing still throws', () => {
+    vi.spyOn(fs, 'existsSync').mockReturnValue(false)
+    expect(handlers.get(IPC_CHANNELS.PROJECT_VIEW_FILE)!(null, { id: '1', fileName: '.env' })).toEqual({ fileName: '.env', content: '', currentContent: '' })
+    expect(() => handlers.get(IPC_CHANNELS.PROJECT_VIEW_FILE)!(null, { id: '1', fileName: '.env.missing' })).toThrow('.env.missing does not exist')
+  })
+
   it('project:view-file rejects files larger than 1MB', () => {
     vi.spyOn(fs, 'existsSync').mockReturnValue(true)
     vi.spyOn(fs, 'statSync').mockReturnValue({ isDirectory: () => false, size: 1024 * 1024 + 1 } as any)

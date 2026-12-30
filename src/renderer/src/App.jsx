@@ -104,6 +104,7 @@ async function copyText(text) {
  *   onRequestExcludes: (project: import('../../shared/types').ProjectView) => void,
  *   onSwitch: (id: string, file: string) => void,
  *   onViewFile: (projectId: string, fileName: string) => void,
+ *   onEditEnv?: (projectId: string) => void,
  *   onNotify: (text: string, ok: boolean) => void,
  *   switching: Record<string, string | null>,
  *   refreshing?: boolean,
@@ -122,6 +123,7 @@ function ProjectCardView({
   onRequestExcludes,
   onSwitch,
   onViewFile,
+  onEditEnv = () => {},
   onNotify,
   switching,
   refreshing = false,
@@ -217,6 +219,15 @@ function ProjectCardView({
             <span className="env-live-dot" />
             <span className="env-current-filename">.env</span>
           </span>
+          <button
+            type="button"
+            className="btn-view-env edit-env-btn"
+            title={t(lang, 'editEnvTitle')}
+            aria-label={t(lang, 'editEnvTitle')}
+            onClick={() => onEditEnv(project.id)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="14" height="14"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+          </button>
         </div>
         <div className="env-current-values">
           <div className="env-stat env-stat-name">
@@ -295,6 +306,7 @@ function ProjectCardView({
  *   onRequestExcludes: (project: import('../../shared/types').ProjectView) => void,
  *   onSwitch: (id: string, file: string) => void,
  *   onViewFile: (projectId: string, fileName: string) => void,
+ *   onEditEnv?: (id: string) => void,
  *   onNotify: (text: string, ok: boolean) => void,
  *   switching: Record<string, string | null>,
  *   refreshing?: boolean,
@@ -302,7 +314,7 @@ function ProjectCardView({
  *   lang: import('../../shared/i18n').AppLanguage
  * }} props
  */
-function SortableProjectCard({ project, onRequestDelete, onRequestRename, onRequestExcludes, onSwitch, onViewFile, onNotify, switching, refreshing, onRefresh, lang }) {
+function SortableProjectCard({ project, onRequestDelete, onRequestRename, onRequestExcludes, onSwitch, onViewFile, onEditEnv, onNotify, switching, refreshing, onRefresh, lang }) {
   const {
     attributes,
     listeners,
@@ -328,6 +340,7 @@ function SortableProjectCard({ project, onRequestDelete, onRequestRename, onRequ
       onRequestExcludes={onRequestExcludes}
       onSwitch={onSwitch}
       onViewFile={onViewFile}
+      onEditEnv={onEditEnv}
       onNotify={onNotify}
       switching={switching}
       refreshing={refreshing}
@@ -359,6 +372,7 @@ function App() {
   const [error, setError] = useState('')
   const [switching, setSwitching] = useState(/** @type {Record<string, string | null>} */ ({}))
   const [compareTarget, setCompareTarget] = useState(/** @type {null | { projectId: string, rightFile: string, envFiles: string[] }} */ (null))
+  const [editEnvTarget, setEditEnvTarget] = useState(/** @type {string | null} */ (null))
 
   const [globalRefreshing, setGlobalRefreshing] = useState(false)
   const [cardRefreshing, setCardRefreshing] = useState(/** @type {Record<string, boolean>} */ ({}))
@@ -972,6 +986,7 @@ function App() {
                     onRequestExcludes={openExcludeDialog}
                     onSwitch={switchEnv}
                     onViewFile={(id, file) => openCompare(id, file, projects.find(p => p.id === id)?.envFiles || [file])}
+                    onEditEnv={(id) => setEditEnvTarget(id)}
                     onNotify={showToast}
                     switching={switching}
                     refreshing={refreshing}
@@ -1174,6 +1189,24 @@ function App() {
             envFiles={compareTarget.envFiles}
             lang={lang}
             onClose={() => setCompareTarget(null)}
+            onSaved={(pid) => {
+              projectsApi.get(pid).then(d => applyProjectUpdate(pid, pickEnvFields(d))).catch(() => {})
+            }}
+            onToast={(text, ok) => setRefreshToast({ id: Date.now(), text, ok })}
+          />
+        </div>
+      )}
+
+      {editEnvTarget && (
+        <div className="dialog-overlay">
+          <SideBySideDiff
+            key={`edit:${editEnvTarget}`}
+            projectId={editEnvTarget}
+            initialRightFile=".env"
+            envFiles={[]}
+            editOnly
+            lang={lang}
+            onClose={() => setEditEnvTarget(null)}
             onSaved={(pid) => {
               projectsApi.get(pid).then(d => applyProjectUpdate(pid, pickEnvFields(d))).catch(() => {})
             }}
