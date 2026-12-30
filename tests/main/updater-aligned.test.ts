@@ -228,7 +228,8 @@ describe('win-linux updater (aligned with easy-ops)', () => {
     // Immediately reports installing to UI, bypasses electron-updater sync DebUpdater.quitAndInstall
     expect(send).toHaveBeenCalledWith({ type: 'installing' })
     expect(mocks.autoUpdater.quitAndInstall).not.toHaveBeenCalled()
-    expect(mocks.spawn).toHaveBeenCalledWith('/usr/bin/pkexec', ['dpkg', '-i', '/tmp/cache/update.deb'], expect.objectContaining({ stdio: ['ignore', 'pipe', 'pipe'] }))
+    expect((mocks.spawn.mock.calls[0][2] as any).detached).toBeUndefined()
+    expect(mocks.spawn).toHaveBeenCalledWith('/usr/bin/pkexec', ['--disable-internal-agent', 'dpkg', '-i', '/tmp/cache/update.deb'], expect.objectContaining({ stdio: ['ignore', 'pipe', 'pipe'] }))
     // Disables electron-updater auto-install-on-quit hook so app.quit() never triggers a second install
     expect(mocks.autoUpdater.autoInstallOnAppQuit).toBe(false)
     expect(app.quit).not.toHaveBeenCalled()
@@ -248,18 +249,20 @@ describe('win-linux updater (aligned with easy-ops)', () => {
     const uidSpy = vi.spyOn(process, 'getuid').mockReturnValue(1000)
     ;(mocks.autoUpdater as any).downloadedUpdateHelper = { file: '/tmp/cache/update.deb' }
     const children: any[] = []
+    const errCbs: ((d: unknown) => void)[] = []
     mocks.spawn.mockImplementation(() => {
       const cbs: Record<string, ((...a: any[]) => void)[]> = {}
-      const child: any = { stdout: { on: vi.fn() }, stderr: { on: vi.fn() }, kill: vi.fn(), on: (ev: string, cb: (...a: any[]) => void) => { (cbs[ev] ||= []).push(cb); return child }, cbs }
+      const child: any = { stdout: { on: vi.fn() }, stderr: { on: (ev: string, cb: (d: unknown) => void) => { if (ev === 'data') errCbs.push(cb) } }, kill: vi.fn(), on: (ev: string, cb: (...a: any[]) => void) => { (cbs[ev] ||= []).push(cb); return child }, cbs }
       children.push(child)
       return child
     })
     const { deps, handlers, app, send } = makeDeps('linux')
     registerWinLinuxUpdater(deps)
     handlers.get(IPC_CHANNELS.UPDATE_START)!()
-    children[0].cbs['close'].forEach((cb: (...a: any[]) => void) => cb(1, null))
+    errCbs.forEach(cb => cb('polkit authentication error'))
+    children[0].cbs['close'].forEach((cb: (...a: any[]) => void) => cb(127, null))
     await new Promise((r) => setTimeout(r, 10))
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('exit code 1') }))
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: expect.stringMatching(/exit code 127.*polkit authentication error/) }))
     expect(app.quit).not.toHaveBeenCalled()
     expect(app.relaunch).not.toHaveBeenCalled()
 
@@ -286,7 +289,7 @@ describe('win-linux updater (aligned with easy-ops)', () => {
 
     expect(send).toHaveBeenCalledWith({ type: 'installing' })
     expect(mocks.autoUpdater.quitAndInstall).not.toHaveBeenCalled()
-    expect(mocks.spawn).toHaveBeenCalledWith('/usr/bin/pkexec', ['rpm', '-U', '--replacepkgs', '/tmp/cache/update.rpm'], expect.objectContaining({ stdio: ['ignore', 'pipe', 'pipe'] }))
+    expect(mocks.spawn).toHaveBeenCalledWith('/usr/bin/pkexec', ['--disable-internal-agent', 'rpm', '-U', '--replacepkgs', '/tmp/cache/update.rpm'], expect.objectContaining({ stdio: ['ignore', 'pipe', 'pipe'] }))
     expect(app.quit).not.toHaveBeenCalled()
 
     cbs['close'].forEach(cb => cb(0, null))
@@ -327,7 +330,8 @@ describe('win-linux updater (aligned with easy-ops)', () => {
     const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true)
     const p3 = runAsyncCommand('pkexec', ['dpkg'], 15, (() => grpChild) as any)
     await expect(p3).rejects.toThrow('timeout')
-    expect(killSpy).toHaveBeenCalledWith(-424242, 'SIGKILL')
+    expect(grpChild.kill).toHaveBeenCalledWith('SIGKILL')
+    expect(killSpy).not.toHaveBeenCalledWith(-424242, 'SIGKILL')
     killSpy.mockRestore()
   })
 

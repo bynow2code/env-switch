@@ -563,6 +563,22 @@ describe('App component', () => {
     expect(mocks.updateCheck).not.toHaveBeenCalled()
   })
 
+  it('keeps Restart button after package install error so retry uses cached package without re-download', async () => {
+    const C = await freshApp()
+    let eventCb: (e: any) => void = () => {}
+    mocks.onEvent.mockImplementation((cb) => { eventCb = cb; return () => {} })
+    render(h(C))
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
+    fireEvent.click(screen.getByTitle('Settings'))
+    fireEvent.click(screen.getByText('Check for updates'))
+    act(() => { eventCb({ type: 'downloaded', version: '2.0.0' }) })
+    expect(screen.getByText('Restart & Update')).toBeTruthy()
+    act(() => { eventCb({ type: 'error', message: 'Package installation failed (exit code 127)' }) })
+    expect(screen.getByText('Package installation failed (exit code 127)')).toBeTruthy()
+    fireEvent.click(screen.getByText('Restart & Update'))
+    expect(mocks.updateStart).toHaveBeenCalledTimes(1)
+  })
+
   it('shows non-blocking installing progress UI without Restart button when installing event arrives', async () => {
     const C = await freshApp()
     let eventCb: (e: any) => void = () => {}

@@ -31,17 +31,12 @@ export function runAsyncCommand(
     const timer = setTimeout(() => {
       if (settled) return
       settled = true
-      try {
-        if (child?.pid && process.platform !== 'win32') process.kill(-child.pid, 'SIGKILL')
-        else child?.kill?.('SIGKILL')
-      } catch {
-        try { child?.kill?.('SIGKILL') } catch { /* ignore */ }
-      }
+      try { child?.kill?.('SIGKILL') } catch { /* ignore */ }
       reject(new Error('timeout'))
     }, timeoutMs)
     try {
-      // detached: true 让超时能杀掉 pkexec 及其派生的 dpkg 整个进程组，避免留下持锁孤儿 dpkg
-      child = spawnImpl(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' })
+      // 不能加 detached（setsid 会脱离调用方会话/控制终端）：pkexec 依赖调用会话寻址桌面认证 agent 或控制终端
+      child = spawnImpl(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
     } catch (e) {
       clearTimeout(timer)
       settled = true
@@ -196,7 +191,8 @@ export function registerWinLinuxUpdater(deps: UpdaterCommonDeps & { isAppImage?:
         const tool = isDeb ? 'dpkg' : 'rpm'
         const toolArgs = isDeb ? ['-i', pkgPath] : ['-U', '--replacepkgs', pkgPath]
         const cmd = isRoot ? tool : resolvePkexec()
-        const args = isRoot ? toolArgs : [tool, ...toolArgs]
+        // --disable-internal-agent：禁用 pkexec 在 stdin=/dev/null 下必失败的文本兜底 agent，强制只走桌面 GUI 密码框
+        const args = isRoot ? toolArgs : ['--disable-internal-agent', tool, ...toolArgs]
         log(`[UPDATE] 异步执行包安装: ${cmd} ${args.join(' ')}`)
         void runAsyncCommand(cmd, args, 5 * 60 * 1000).then((res) => {
           if (res.code === 0) {
@@ -207,7 +203,8 @@ export function registerWinLinuxUpdater(deps: UpdaterCommonDeps & { isAppImage?:
           } else {
             pkgInstalling = false
             log(`[UPDATE] 包安装返回非零码 ${res.code}: ${res.stderrTail}`)
-            send({ type: 'error', message: t(lang(), 'debInstallFailed', { code: res.code }) })
+            const detail = res.stderrTail.trim()
+            send({ type: 'error', message: t(lang(), 'debInstallFailed', { code: res.code }) + (detail ? ` — ${detail}` : '') })
           }
         }).catch((e) => {
           pkgInstalling = false

@@ -407,6 +407,7 @@ function App() {
     return appApi.onMaximizeChange?.((m) => setWinMaximized(m))
   }, [])
   const [manualUpdate, setManualUpdate] = useState(false)
+  const [downloadedReady, setDownloadedReady] = useState(false)
   // updateState: idle | checking | available | not-available | downloading | downloaded | error
   const [updateState, setUpdateState] = useState('idle')
   const [updateInfo, setUpdateInfo] = useState({ version: '', releaseNotes: '' })
@@ -605,6 +606,7 @@ function App() {
           setUpdateProgress(Math.min(data.progress || 0, 99))
           break
         case 'downloaded':
+          setDownloadedReady(true)
           setUpdateState('downloaded')
           setUpdateProgress(100)
           if (data.version) setUpdateInfo(prev => ({ ...prev, version: data.version || prev.version }))
@@ -640,6 +642,7 @@ function App() {
 
   const handleDownloadUpdate = () => {
     if (updateState === 'downloading') return
+    setDownloadedReady(false)
     setUpdateProgress(0)
     setUpdateState('downloading')
     updateApi.download()
@@ -1141,7 +1144,7 @@ function App() {
               )}
               {updateState === 'error' && manualUpdate && <div className="error-msg">{updateError}</div>}
               <div className="settings-update-actions">
-                {updateState === 'downloaded' ? (
+                {updateState === 'downloaded' || (updateState === 'error' && downloadedReady) ? (
                   <button type="button" className="btn-confirm" onClick={handleStartUpdate}>{tr('restartUpdateBtn')}</button>
                 ) : updateState === 'available' ? (
                   <button type="button" className="btn-confirm" onClick={handleDownloadUpdate}>{tr('downloadUpdateBtn')}</button>
