@@ -28,7 +28,8 @@ beforeEach(() => {
       getInfo: vi.fn(() => mocks.invoke('app:get-info')),
       selectFolder: vi.fn(() => mocks.invoke('app:select-folder')),
       openExternal: vi.fn((u: string) => mocks.invoke('app:openExternal', u)),
-      setTitleBarOverlay: vi.fn((t: string) => mocks.invoke('app:titlebar-overlay', t))
+      windowControl: vi.fn((a: string) => mocks.invoke('app:window-control', a)),
+      onMaximizeChange: vi.fn()
     },
     update: {
       check: vi.fn(() => mocks.invoke('update:check')),
@@ -77,7 +78,7 @@ describe('renderer api wrapper', () => {
     await api.appApi.getInfo()
     await api.appApi.selectFolder()
     await api.appApi.openExternal('https://x')
-    await api.appApi.setTitleBarOverlay('dark')
+    await api.appApi.windowControl('close')
     await api.updateApi.check()
     await api.updateApi.download()
     await api.updateApi.start()

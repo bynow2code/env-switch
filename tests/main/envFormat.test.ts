@@ -72,20 +72,3 @@ describe('parseEnvFile integration with parseEnvEntries', () => {
   })
 })
 
-describe('getMatchedEnvFiles normalized comparison', () => {
-  afterEach(() => vi.restoreAllMocks())
-  it('returns all files matching CRLF/LF-normalized content', async () => {
-    const files: Record<string, string> = {
-      '/proj/.env': 'APP_ENV=test',
-      '/proj/.env.test': 'APP_ENV=test\r\n',
-      '/proj/.env.other': 'APP_ENV=other\r\n'
-    }
-    vi.spyOn(fs, 'existsSync').mockImplementation((p: unknown) => String(p) in files)
-    vi.spyOn(fs, 'readFileSync').mockImplementation(((p: unknown) => files[String(p)] ?? '') as never)
-    const { getMatchedEnvFiles } = await import('../../src/main/services/env')
-    expect(getMatchedEnvFiles('/proj', ['.env.test', '.env.other'])).toEqual(['.env.test'])
-    // .env 不存在时返回空列表
-    vi.spyOn(fs, 'existsSync').mockImplementation((p: unknown) => String(p) !== '/proj/.env')
-    expect(getMatchedEnvFiles('/proj', ['.env.test'])).toEqual([])
-  })
-})

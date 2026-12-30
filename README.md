@@ -11,7 +11,7 @@
 **EnvSwitch is a good fit if:**
 - Your project folder has files like `.env.development`, `.env.local`, `.env.staging`, or `.env.production` and you switch between them often.
 - You are tired of opening files and copy-pasting settings, or typing copy commands in a terminal.
-- You have ever worried about overwriting the wrong settings, or forgetting which version is currently in `.env`.
+- You want to compare two settings files side by side and copy over just the lines you need before switching.
 - You manage several projects and want all of their settings in one place on your Windows, Mac, or Linux computer (including projects inside WSL on Windows).
 
 **You probably don't need it if:**
@@ -24,31 +24,66 @@
 
 | Feature | How it helps you |
 |---------|-----------------|
-| 📁 **Everything on one screen** | Add as many project folders as you want. Each project gets its own card showing the name and environment currently in use. |
-| 🔍 **Peek & compare before switching** | Want to know what a config says or how it differs from what you have now? Click the small eye icon on any row to open a side-by-side comparison: **current `.env` on the left and that `.env.xxx` on the right** (you can switch the right-hand file from its dropdown). Differences line up row by row in red and green. Both sides can be edited directly right there, and nothing is written until you click that side's own **Save .env / 保存 .env.xxx** button (green lines are added, red lines get replaced). |
-| ⚡ **Switch with one click** | Every config file in the folder is listed by name. Click the arrow button next to one and it becomes your project's active `.env` right away. |
-| 🟢 **Always know what's in use** | A green highlight and an **Active** badge mark the file that matches your current `.env`. If you edited `.env` by hand so it no longer matches any file, no badge is shown — so what you see is always honest. |
-| 🔁 **Re-apply any time** | Switch buttons stay available even on the active row. If that config file changed outside EnvSwitch, one click applies the latest version again. |
-| 👀 **Keeps itself up to date** | Edit a settings file in another app and EnvSwitch refreshes the card for you. Want it right now? Click the refresh button on one card or the refresh-all button at the top — a small floating confirmation banner pops up to let you know the refresh finished (or if it failed). |
+| 📁 **Everything on one screen** | Add as many project folders as you want. Each project gets its own card showing its name and what's currently inside `.env`. |
+| 🔍 **Compare and edit side by side** | Like comparing files in PhpStorm: **current `.env` on the left, a chosen `.env.xxx` on the right**, with code coloring and differences lined up in red and green. Edit either side directly and click **Save** on that side to write it to disk. Arrows between the two panes copy a single difference block left or right; **Copy all to left / Copy all to right** at the top overwrite a whole side (still only after you click Save). |
+| ⚡ **Switch with one click** | Click the arrow button next to any config file and its contents become your project's `.env` right away. |
+| 🟢 **Always know which profile you picked** | A green highlight and an **In use** badge mark the environment file you last switched to. (It tells you which profile is selected — if you later edit `.env` by hand, click **Compare** to see how it differs.) |
+| 🔁 **Re-apply any time** | Switch buttons stay clickable on the row marked **In use**, too. If that config file changed outside EnvSwitch, one click applies it again. |
+| 🏷️ **Rename cards without touching folders** | Click a project's name to give its card a friendlier label (up to 20 characters, no duplicates). The real folder name on disk stays unchanged. |
+| 🙈 **Hide files you don't want to see** | By default `.env.example` is hidden. You can change the global exclusion list in **Settings**, or click the small funnel icon on a card to add extra rules just for that project. |
+| 👀 **Keeps itself up to date** | Edit a settings file in another app and EnvSwitch refreshes the card for you. Manual refreshes, copying a path, and removing a card all show a small pop-up banner at the top telling you whether it succeeded or failed. |
 | 🐧 **Works with WSL on Windows** | You can add project folders stored inside WSL just like normal folders. EnvSwitch checks them for changes regularly (every 10 seconds by default, adjustable in **Settings**). |
 | ↔️ **Arrange cards your way** | Drag the `⠿` handle on any card to put your most-used projects first. The order is remembered next time you open the app. |
-| 🛡️ **Removing is safe** | Clicking **Remove** only takes a project off your EnvSwitch list. It **never deletes any files** in your project folder. |
-| 🔄 **Updates built in** | New versions can be downloaded and installed from inside the app with two clicks — no need to hunt for the latest download page. |
+| 🛡️ **Removing is safe** | Clicking the trash icon only takes a project off your EnvSwitch list. It **never deletes any files** in your project folder. |
+| 🔄 **Updates built in** | New versions can be downloaded and installed from inside the app — no need to hunt for the latest download page. |
 
 ## Download and install
 
 Go to the **[Releases page](https://github.com/bynow2code/envswitch/releases)** and download the file for your computer:
 
-- **Windows 10 / 11**
-  - Download the `.exe` installer and double-click it.
-  - If a blue Windows SmartScreen warning appears, click **More info → Run anyway** (this happens because the app isn't bought a commercial signing certificate).
-- **Mac (macOS)**
-  - Choose `arm64` if you have an M-series chip (M1/M2/M3/M4…), or `x64` if you have an Intel chip. (Not sure? Click the Apple menu at the top-left → **About This Mac**.)
+- **Windows 10 / 11**: download `EnvSwitch-x.x.x-Setup.exe` and double-click it to install.
+- **Mac (macOS)**:
+  - Choose `arm64` if you have an Apple M-series chip (M1/M2/M3/M4…), or `x64` if you have an Intel chip. (Not sure? Click the Apple menu at the top-left → **About This Mac**.)
   - Download the `.dmg` file, open it, and drag **EnvSwitch** into your **Applications** folder.
-  - On the very first launch, **right-click EnvSwitch in Finder and choose Open**, then confirm. This one-time step is needed because the app is not signed by an Apple Developer account.
-- **Linux**
+- **Linux**:
   - Pick **AppImage** if you want to run it straight away without installing (if double-clicking doesn't open it, right-click the file → **Properties → Permissions** and allow running it as a program).
-  - Pick **.deb** if you're on Debian or Ubuntu and prefer installing it normally (double-click and open with your software installer).
+  - Pick **.deb** if you're on Debian / Ubuntu / Deepin and prefer installing it normally (double-click and open with your software installer).
+
+## First launch: "Unknown developer" or "cannot be opened"?
+
+EnvSwitch is published directly on GitHub Releases rather than through an app store, and hasn't bought a paid Apple or Microsoft developer signing certificate. Because of that, your computer adds one extra safety confirmation the first time you open it.
+
+**You only need to allow it once.** After that, opening EnvSwitch normally and installing updates through its built-in updater won't be blocked again.
+
+### macOS: go to Privacy & Security and click "Open Anyway"
+
+If double-clicking shows a message like *"EnvSwitch cannot be opened because the developer cannot be verified"* or *"Apple could not verify…"*:
+
+1. Click **Done** (or **Cancel**) on the warning — **do not** click "Move to Bin / Trash".
+2. Open **System Settings** from the Apple menu () at the top-left of your screen, then click **Privacy & Security** in the sidebar.
+3. Scroll down to the **Security** section near the bottom. You will see a message saying EnvSwitch was blocked from opening — click **Open Anyway** next to it.
+4. Click **Open** in the dialog that pops up (your Mac may ask for your password or Touch ID).
+
+> **Important for macOS 15 (Sequoia) and newer:** right-clicking EnvSwitch and choosing **Open** **no longer bypasses this warning**. You must go through **System Settings → Privacy & Security → Open Anyway** above.
+>
+> (On macOS 14 Sonoma or earlier, right-click → **Open** and confirming once still works.)
+
+### Windows: click "More info → Run anyway" on the blue SmartScreen screen
+
+If a blue screen saying **"Windows protected your PC"** pops up while installing:
+
+1. Click **More info**.
+2. Click the **Run anyway** button that appears. Windows will then continue installing normally.
+
+### Optional macOS Terminal command (most people don't need this)
+
+If you'd rather clear macOS's "downloaded from the internet" quarantine flag from the command line (the steps above are usually easier), open the **Terminal** app, paste this line, and press **Enter** (assuming you put EnvSwitch in the Applications folder as described above):
+
+```bash
+xattr -dr com.apple.quarantine /Applications/EnvSwitch.app
+```
+
+After it finishes, double-click EnvSwitch in Applications as usual. If the folder path isn't `/Applications`, drag the **EnvSwitch** icon from Finder directly into the Terminal window right after `xattr -dr com.apple.quarantine ` — it fills in the full path for you.
 
 ## How to use
 
@@ -56,70 +91,94 @@ The app follows your system language automatically (Chinese or English). To pick
 
 ### 1. Add your projects
 
-1. Click the **`+`** button at the top-right (**Add project**).
+1. Click the **`+`** button at the top-left of the window (**Add project**).
 2. In the **Add Project** window, click **Browse…** and select your project's folder — no need to type a path by hand. (Or paste the path if you prefer, including a WSL path like `\\wsl.localhost\Ubuntu\home\you\my-app`.)
 3. Click **Add**.
 
 Good to know:
 - Pick the main project folder — the one that directly holds the `.env` files.
 - Each folder can only be added once. If the folder can't be found or is already in your list, the window tells you right there.
-- All `.env.xxx` files in the folder are listed (except `.env` itself). By default `.env.example` is hidden, and you can change this: set the global exclusion list in **Settings → Global excluded env files** (supports exact names or `*` / `?` wildcards, comma-separated), or set per-card extra exclusions via the small filter icon on a card. Rules support exact filenames and wildcards.
+- All `.env.xxx` files in the folder are listed (except `.env` itself). By default `.env.example` is hidden:
+  - **Global rules**: in **Settings → Global excluded env files**, write one rule per line (or separate them with commas). Leave the box completely empty to exclude nothing.
+  - **Rules for one card only**: click the small funnel icon on the card header and add extra rules on top of the global ones. The funnel icon turns blue when a card has its own rules.
+  - Both boxes support exact filenames (like `.env.example`) and simple wildcards: `*` matches any text (e.g. `.env.*.local`) and `?` matches one character (e.g. `.env.test?`).
 
 ### 2. Switch your settings
 
-- On each card, the **Current** section shows what's in `.env` right now: `APP_NAME` (project/app name) and `APP_ENV` (environment name). **Not set** means that item isn't written in `.env`.
-- Look through the rows below it — each row is one of your config files (for example `.env.local`, `.env.prod`).
-- Click the **arrow button →** on the row you want. EnvSwitch copies that file's settings into `.env`, and the card updates immediately.
-- **About the green Active badge:**
-  - It appears only when `.env` and that config file have **exactly the same content**. Even a tiny manual edit to `.env` makes them different, so the badge disappears — a reminder that your current `.env` has custom changes.
-  - If two files have identical content, the one you switched to last is shown as **Active**.
+- On each card, the **`.env`** panel at the top shows `APP_NAME` (application name) and `APP_ENV` (environment name) read from your current `.env`. **Not set** means that item isn't written in `.env`.
+- Below it, each row is one of your config files (for example `.env.local`, `.env.prod`).
+- Click the **arrow button →** on the row you want. EnvSwitch copies that file's settings into `.env`, marks that row green with **In use**, and shows a brief confirmation at the top of the window.
+- **In use** remembers the profile you last switched to (and survives restarting the app). It does not check whether `.env` has since been edited by hand — use **Compare** whenever you want to see the real line-by-line difference.
 
-### 3. Everyday card actions
+### 3. Compare and edit side by side
 
-- **Copy folder location:** Click **Path** on a card header (it turns into **Copied** for a moment).
-- **Refresh:** Click the small circular-arrow icon on a card to refresh just that project, or the refresh icon at the top (**Refresh projects**) for all projects.
-- **Reorder cards:** Hold and drag the **`⠿`** symbol to move a card up or down in priority.
-- **Remove from list:** Click **Remove**, then confirm in **Remove Project**. Your real files stay safe on your computer.
+There are two ways to open the **Compare & Edit** window:
+- Click the **eye icon** on any `.env.xxx` row to compare `.env` with that file, or
+- Click **Compare** at the top-right of the `.env` panel (it opens your currently selected profile, or the first one in the list).
 
-### 4. Settings (gear icon)
+Inside the comparison window:
+- **Left side** is always your current `.env`. **Right side** is the selected `.env.xxx` — switch it any time using the dropdown in the right pane's header.
+- Lines are colored like in a code editor (keys, values, comments), and added/removed/changed lines are highlighted in green and red.
+- **Change one difference block:** click the small **`→`** or **`←`** arrow in the narrow middle column next to a difference to copy just that block into the other side.
+- **Overwrite a whole side:** click **Copy all to left** or **Copy all to right** at the top. This only replaces what's shown on screen — nothing touches your files yet.
+- **Save to disk:** each side has its own **Save** button. Clicking **Save** on the left writes `.env`; clicking **Save** on the right writes that `.env.xxx` file. Edits you haven't saved are marked **Unsaved changes**, and EnvSwitch asks before letting you close or switch away and lose them.
 
-Click the **gear icon** (**Settings**) at the top-right. In Settings you can switch the **Language** (Auto / English / 中文) and the **Appearance** theme (Auto / Light / Dark, following your system appearance by default). Changes preview right away; **Cancel** keeps your previous choice and **Save** remembers them. You can also change how often EnvSwitch checks WSL folders for changes (**WSL auto-check interval (ms)**). The default `10000` (10 seconds) works well for most people — lower means checking more often, higher means checking less often. Click **Save** when done.
+### 4. Everyday card actions
 
-### 5. Update to a newer version
+Hover over the small icons on a card to see what each one does:
 
-1. Click the **gear icon** (**Settings**) at the top-right and find **Software Update** near the bottom (when an update is available or downloaded, a small red **!** badge appears on the gear icon to remind you).
-2. Click **Check for updates** inside Settings. If a new version is available, click **Download & Update** and wait for the progress bar.
-3. Click **Restart & Update**. EnvSwitch closes, installs the update, and opens again.
+- **Rename:** click the project's name itself to rename the card (up to 20 characters, can't duplicate an existing card name — only the display name changes, not your folder on disk).
+- **Reorder cards:** hold and drag the **`⠿`** handle on the far right of the card header.
+- **Refresh:** click the circular-arrow icon on a card to refresh just that project, or the refresh icon at the top-left (**Refresh projects**) to refresh all projects.
+- **Copy folder location:** click the **folder icon** on the card header. It briefly turns into a checkmark and a banner at the top confirms the path was copied.
+- **Extra exclusions for this card:** click the **funnel icon** to hide specific config files on this card only.
+- **Remove from list:** click the **trash icon**, then confirm in **Remove Project**. Your real files stay safe on your computer.
 
-By default EnvSwitch also quietly checks for updates once when it starts (turn this off with **Check for updates on launch** in Settings). When a new version is found in the background, only the **!** badge on the gear icon lights up — no pop-ups interrupt your work.
+### 5. Settings (gear icon)
+
+Click the **gear icon** (**Settings**) at the top-left. Everything is grouped in one scrolling panel with **Cancel** / **Save** always visible at the bottom (press **Esc** or the **`×`** at the top-right to close without saving):
+
+- **App info (top of Settings):** version number, plus the locations of your **Data File** and **Log File** with one-click **Copy** buttons — handy if you ever want to back up your settings or send logs to the author for help.
+- **Language:** Auto (follow system) / English / 中文.
+- **Appearance:** Auto (follow system light/dark) / Light / Dark. You preview themes immediately; **Cancel** or closing with **`×` / Esc** puts your previous theme back.
+- **WSL auto-check interval (ms):** how often WSL folders are checked for changes. Default `10000` (10 seconds) works well for most people.
+- **Global excluded env files:** which `.env.xxx` filenames are hidden from all cards (default `.env.example`).
+- **Software update:** check, download, and restart to install updates, plus the **Check for updates on launch** switch (on by default).
+
+### 6. Update to a newer version
+
+1. Click the **gear icon** (**Settings**) and scroll to **Software Update** (when an update is available or downloaded, a small red **!** badge appears on the gear icon to remind you).
+2. Click **Check for updates**. If a new version is found, click **Download & Update** and wait for the progress bar.
+3. Click **Restart & Update** (or follow the on-screen install prompt). EnvSwitch closes, installs the update, and opens again.
+
+By default EnvSwitch also quietly checks for updates once when it starts (turn this off with **Check for updates on launch**). Background checks never interrupt you with pop-ups — only the **!** badge on the gear icon lights up.
 
 Notes for different systems:
-- On **Linux `.deb`** installs, your computer may ask for your password to allow the update.
-- On **macOS**, keep EnvSwitch in your **Applications** folder. If it's somewhere else, the app will open the download page so you can drag the new version in yourself.
-
-### 6. Where is my information saved?
-
-Your added projects and their order are saved automatically when you close the app. If you ever want to back them up or send logs to the author for help, click the **info icon** (**App info**) at the top-right — you'll find your version number and **Data File** / **Log File** locations with **Copy** buttons next to them.
+- On **Linux `.deb`** installs, your computer will ask for your password (or show an authorization prompt) to install the package. The app window stays responsive while it installs, and closes and reopens automatically once done.
+- On **macOS**, keep EnvSwitch in your **Applications** folder. Auto-update downloads the new version, verifies its checksum, replaces the app, and clears the quarantine flag so macOS doesn't block the updated app again. If it can't replace the app in place (for example it's running from Downloads), it will offer the manual download page instead.
 
 ## Supported computers
 
 - **Windows 10 / 11** (64-bit)
 - **macOS** (Apple Silicon M-series and Intel Macs)
-- **Linux** (64-bit, AppImage or Debian/Ubuntu `.deb`)
+- **Linux** (64-bit, AppImage or Debian/Ubuntu/Deepin `.deb`)
 
 ## Common questions
 
 **Will switching lose the settings I have in `.env` right now?**
-Yes — it overwrites `.env`. Before you start, keep a spare copy of your current `.env`, or rename a copy to something like `.env.my-backup` in the same folder so it shows up in EnvSwitch as a row you can switch back to at any time.
+Yes — it overwrites `.env`. Before you start, keep a spare copy of your current `.env`, or copy it in the same project folder and rename the copy to something like `.env.my-backup` (any `.env.` name shows up in the list) so you can switch back to it at any time.
 
-**Why did the green Active badge disappear?**
-Because `.env` was changed by hand so its content no longer matches that file exactly. That's normal — it simply means `.env` currently has your custom edits. Click the arrow on any config row whenever you want to go back to a clean version.
+**Why is no file marked "In use" on a card?**
+You haven't switched profiles on that card yet (for example right after first adding the folder). Click the arrow on whichever config you want to use and the badge will appear. If you rename or exclude that file later, the badge may also not be shown on the list.
+
+**Why does a file still say "In use" after I edited `.env` by hand?**
+**In use** records which config profile you last selected, not whether `.env` still matches it byte for byte. Click **Compare** (or the eye icon on any row) to see the actual differences, and click the arrow to re-apply a clean copy if you want to overwrite your manual edits.
 
 **Does Remove delete my project from my computer?**
 Never. It only removes the card from EnvSwitch. Your folder and all its files stay exactly where they are.
 
 **Why is WSL taking a few seconds to notice my changes?**
-Changes inside WSL folders are checked on a timer rather than instantly (every 10 seconds by default). Click **Refresh project** on that card if you want to check immediately.
+Changes inside WSL folders are checked on a timer rather than instantly (every 10 seconds by default). Click the **refresh icon** on that card if you want to check immediately.
 
 ## License
 

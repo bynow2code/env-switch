@@ -14,7 +14,6 @@ export interface ProjectView {
   appEnv: string
   envFiles: string[]
   activeEnvFile: string
-  matchedEnvFiles?: string[]
   excludeEnvFiles?: string[]
 }
 
@@ -80,7 +79,7 @@ export const IPC_CHANNELS = {
   APP_GET_INFO: 'app:get-info',
   APP_SELECT_FOLDER: 'app:select-folder',
   APP_OPEN_EXTERNAL: 'app:openExternal',
-  APP_SET_TITLEBAR_OVERLAY: 'app:titlebar-overlay',
+  APP_WINDOW_CONTROL: 'app:window-control',
   UPDATE_CHECK: 'update:check',
   UPDATE_DOWNLOAD: 'update:download',
   UPDATE_START: 'update:start'

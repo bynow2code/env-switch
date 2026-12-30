@@ -10,12 +10,11 @@ export function createMainWindow(logger: Logger): BrowserWindow {
   const icon = fs.existsSync(iconPath) ? iconPath : undefined
 
   const isMac = process.platform === 'darwin'
-  const isWin = process.platform === 'win32'
   const win = new BrowserWindow({
-    // macOS 内嵌红绿灯；Windows 合并式自定义标题栏（系统原生最小化/最大化/关闭覆盖在工具栏右侧）；Linux 原生标题栏
-    titleBarStyle: isMac ? 'hiddenInset' : (isWin ? 'hidden' : 'default'),
-    trafficLightPosition: isMac ? { x: 14, y: 19 } : undefined,
-    titleBarOverlay: isWin ? { color: '#f5f5f7', symbolColor: '#3a3a3c', height: 44 } : undefined,
+    // 所有平台统一 44px 单条标题栏布局：macOS 内嵌原生红绿灯，Windows 与 Linux（含 Deepin）无边框 + 自定义窗口按钮
+    frame: isMac,
+    titleBarStyle: isMac ? 'hiddenInset' : undefined,
+    trafficLightPosition: isMac ? { x: 12, y: 16 } : undefined,
     width: 1200,
     height: 720,
     minWidth: 900,
@@ -27,6 +26,11 @@ export function createMainWindow(logger: Logger): BrowserWindow {
     },
     icon
   })
+
+  // 同步最大化/还原状态给前端切换图标
+  const sendMaxState = () => { if (!win.isDestroyed()) win.webContents.send('window-maximize-changed', win.isMaximized()) }
+  win.on('maximize', sendMaxState)
+  win.on('unmaximize', sendMaxState)
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) {

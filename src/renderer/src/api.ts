@@ -26,7 +26,8 @@ export const appApi = {
   getInfo: () => api.app.getInfo(),
   selectFolder: () => api.app.selectFolder(),
   openExternal: (url: string) => api.app.openExternal(url),
-  setTitleBarOverlay: (theme: 'light' | 'dark') => api.app.setTitleBarOverlay(theme)
+  windowControl: (action: 'minimize' | 'toggle-maximize' | 'close') => api.app.windowControl(action),
+  onMaximizeChange: (cb: (maximized: boolean) => void) => api.app.onMaximizeChange(cb)
 }
 
 export const updateApi = {

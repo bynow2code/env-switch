@@ -9,7 +9,6 @@ import {
   isWslPath,
   wslCopyFile,
   parseEnvFile,
-  getMatchedEnvFiles,
   parseEnvFileNames,
   wslListEnvFilesArgs,
   assertSafeChildName
@@ -30,7 +29,6 @@ export interface ProjectInfo {
   appEnv: string
   envFiles: string[]
   activeEnvFile: string
-  matchedEnvFiles: string[]
 }
 
 export interface ProjectService {
@@ -75,8 +73,7 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
       appName: envVars['APP_NAME'] || '',
       appEnv: envVars['APP_ENV'] || '',
       envFiles,
-      activeEnvFile: activeSelection || '',
-      matchedEnvFiles: getMatchedEnvFiles(projectDir, envFiles)
+      activeEnvFile: activeSelection || ''
     }
   }
 
@@ -90,7 +87,6 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
       appEnv: info.appEnv,
       envFiles: info.envFiles,
       activeEnvFile: info.activeEnvFile,
-      matchedEnvFiles: info.matchedEnvFiles,
       excludeEnvFiles: project.excludeEnvFiles || []
     }
   }

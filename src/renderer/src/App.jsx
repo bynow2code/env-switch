@@ -39,7 +39,6 @@ function pickEnvFields(d) {
     appEnv: d.appEnv,
     envFiles: d.envFiles,
     activeEnvFile: d.activeEnvFile,
-    matchedEnvFiles: Array.isArray(d.matchedEnvFiles) ? d.matchedEnvFiles : [],
   }
 }
 
@@ -245,16 +244,14 @@ function ProjectCardView({
           <div className="env-file-list">
             {project.envFiles.map(file => {
               const isSwitching = switching[project.id] === file
-              // activeEnvFile = 当前选用的配置（使用中）；matchedEnvFiles = 内容与当前 .env 一致的文件（可多个）
+              // activeEnvFile = 当前选用/切换的环境配置（使用中）
               const isInUse = !!project.activeEnvFile && project.activeEnvFile === file
-              const isSameContent = Array.isArray(project.matchedEnvFiles) && project.matchedEnvFiles.includes(file)
-              const rowCls = `env-file-item${isInUse ? ' in-use' : ''}${isSameContent ? ' same-content' : ''}`
+              const rowCls = `env-file-item${isInUse ? ' in-use' : ''}`
               return (
                 <div key={file} className={rowCls}>
                   <span className="env-file-name">{file}</span>
                   <div className="env-file-actions">
                     {isInUse && <span className="env-tag in-use-tag" title={t(lang, 'inUseTagTitle')}>{t(lang, 'inUseBadge')}</span>}
-                    {isSameContent && <span className="env-tag match-tag" title={t(lang, 'matchContentTagTitle')}>{t(lang, 'matchContentBadge')}</span>}
                     <button
                       type="button"
                       className="btn-view-env"
@@ -271,7 +268,7 @@ function ProjectCardView({
                       className={`btn-switch ${isSwitching ? 'switching' : ''}`}
                       onClick={() => onSwitch(project.id, file)}
                       disabled={!!switching[project.id]}
-                      title={isSameContent ? t(lang, 'reapplyTitle') : t(lang, 'switchTitle')}
+                      title={isInUse ? t(lang, 'reapplyTitle') : t(lang, 'switchTitle')}
                     >
                       {isSwitching ? (
                         <span className="switch-dots">…</span>
@@ -409,10 +406,10 @@ function App() {
 
   const [appVersion, setAppVersion] = useState('')
   const [appInfo, setAppInfo] = useState(/** @type {import('../../shared/types').AppInfo | null} */ (null))
+  const [winMaximized, setWinMaximized] = useState(false)
   useEffect(() => {
-    // Windows 自定义合并标题栏：原生 caption 按钮颜色随当前有效主题联动
-    if (appInfo?.platform === 'win32') void appApi.setTitleBarOverlay?.(effectiveTheme)
-  }, [effectiveTheme, appInfo?.platform])
+    return appApi.onMaximizeChange?.((m) => setWinMaximized(m))
+  }, [])
   const [manualUpdate, setManualUpdate] = useState(false)
   // updateState: idle | checking | available | not-available | downloading | downloaded | error
   const [updateState, setUpdateState] = useState('idle')
@@ -825,12 +822,14 @@ function App() {
     setCompareTarget({ projectId, rightFile, envFiles })
   }
 
+  const isMac = appInfo?.platform ? appInfo.platform === 'darwin' : (typeof navigator !== 'undefined' && /Macintosh/.test(navigator.userAgent))
+
   if (loading) {
     return <div className="loading">{tr('loading')}</div>
   }
 
   return (
-    <div className={`app${typeof navigator !== 'undefined' && /Macintosh/.test(navigator.userAgent) ? ' is-mac' : ''}${(appInfo?.platform ? appInfo.platform === 'win32' : (typeof navigator !== 'undefined' && /Windows/.test(navigator.userAgent))) ? ' win-overlay' : ''}`}>
+    <div className={`app custom-titlebar${isMac ? ' is-mac' : ''}`}>
       <header className="app-header">
         <div className="app-header-brand">
           <img src="./logo.svg" className="brand-icon" alt="" />
@@ -848,6 +847,23 @@ function App() {
             {(updateState === 'available' || updateState === 'downloaded') && <span className="update-badge">!</span>}
           </button>
         </div>
+        {!isMac && (
+          <div className="window-controls">
+            <button type="button" className="win-ctrl-btn" title={tr('winMinimize')} aria-label={tr('winMinimize')} onClick={() => void appApi.windowControl('minimize')}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="14" height="14"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+            </button>
+            <button type="button" className="win-ctrl-btn" title={winMaximized ? tr('winRestore') : tr('winMaximize')} aria-label={winMaximized ? tr('winRestore') : tr('winMaximize')} onClick={() => void appApi.windowControl('toggle-maximize')}>
+              {winMaximized ? (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" width="13" height="13"><rect x="8" y="3" width="12" height="12" rx="1.5" /><path d="M16 18H5a1 1 0 0 1-1-1V7" /></svg>
+              ) : (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" width="13" height="13"><rect x="5" y="5" width="14" height="14" rx="1.5" /></svg>
+              )}
+            </button>
+            <button type="button" className="win-ctrl-btn win-ctrl-close" title={tr('winClose')} aria-label={tr('winClose')} onClick={() => void appApi.windowControl('close')}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="14" height="14"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </div>
+        )}
       </header>
 
       {showAddDialog && (

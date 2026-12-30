@@ -22,7 +22,8 @@ export interface EnvSwitchApi {
     getInfo(): Promise<AppInfo>
     selectFolder(): Promise<string | null>
     openExternal(url: string): Promise<void>
-    setTitleBarOverlay(theme: 'light' | 'dark'): Promise<void>
+    windowControl(action: 'minimize' | 'toggle-maximize' | 'close'): Promise<void>
+    onMaximizeChange(cb: (maximized: boolean) => void): () => void
   }
   update: {
     check(): Promise<void>

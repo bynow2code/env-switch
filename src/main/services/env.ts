@@ -5,7 +5,6 @@ import { execFileSync } from 'node:child_process'
 import type { AppData } from '../../shared/types'
 import { t, type AppLanguage } from '../../shared/i18n'
 import { parseEnvEntries } from '../../shared/envFormat'
-import { sameEnvContent } from '../../shared/diff'
 import { isEnvFileExcluded, DEFAULT_EXCLUDE_ENV_FILES } from '../../shared/envFilter'
 
 // WSL 发行版名只允许字母数字、-、_、.（不含空白与 shell 元字符）
@@ -67,14 +66,6 @@ export function readRawFile(fp: string): string {
 
 export function md5(content: string): string {
   return crypto.createHash('md5').update(content).digest('hex')
-}
-
-export function getMatchedEnvFiles(projectDir: string, envFiles: string[]): string[] {
-  if (!envFiles || envFiles.length === 0) return []
-  const envPath = path.join(projectDir, '.env')
-  if (!fs.existsSync(envPath)) return []
-  const envText = readRawFile(envPath)
-  return envFiles.filter((f) => sameEnvContent(envText, readRawFile(path.join(projectDir, f))))
 }
 
 export function parseEnvFile(filePath: string): Record<string, string> {

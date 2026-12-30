@@ -5,7 +5,7 @@ import { createElement as h } from 'react'
 const mocks = vi.hoisted(() => ({
   projectsList: vi.fn(), projectsGet: vi.fn(), projectsCreate: vi.fn(), projectsRemove: vi.fn(),
   projectsReorder: vi.fn(), projectsSwitch: vi.fn(), settingsGet: vi.fn(), settingsSet: vi.fn(),
-  appGetInfo: vi.fn(), appSelectFolder: vi.fn(), appOpenExternal: vi.fn(), appSetTitleBarOverlay: vi.fn(),
+  appGetInfo: vi.fn(), appSelectFolder: vi.fn(), appOpenExternal: vi.fn(), appWindowControl: vi.fn(), appOnMaximizeChange: vi.fn(() => () => {}),
   updateCheck: vi.fn(), updateDownload: vi.fn(), updateStart: vi.fn(),
   onEvent: vi.fn(), onChanged: vi.fn(), onChecking: vi.fn(), onChecked: vi.fn(), projectsViewFile: vi.fn(), projectsSaveFile: vi.fn(), projectsRename: vi.fn(), projectsSetExcludes: vi.fn()
 }))
@@ -18,7 +18,7 @@ function sideSave(side: 'left' | 'right'): HTMLButtonElement {
 function makeProject(id: string, name: string) {
   return {
     id, name, dir: `/repos/${name}`, appName: name.toUpperCase(), appEnv: 'dev',
-    envFiles: ['.env.dev', '.env.prod'], activeEnvFile: '.env.dev', matchedEnvFiles: ['.env.dev']
+    envFiles: ['.env.dev', '.env.prod'], activeEnvFile: '.env.dev'
   }
 }
 
@@ -59,7 +59,7 @@ function installApi(projects: any[] = []) {
       switch: mocks.projectsSwitch, viewFile: mocks.projectsViewFile, saveFile: mocks.projectsSaveFile, rename: mocks.projectsRename, setExcludes: mocks.projectsSetExcludes
     },
     settings: { get: mocks.settingsGet, set: mocks.settingsSet },
-    app: { getInfo: mocks.appGetInfo, selectFolder: mocks.appSelectFolder, openExternal: mocks.appOpenExternal, setTitleBarOverlay: mocks.appSetTitleBarOverlay },
+    app: { getInfo: mocks.appGetInfo, selectFolder: mocks.appSelectFolder, openExternal: mocks.appOpenExternal, windowControl: mocks.appWindowControl, onMaximizeChange: mocks.appOnMaximizeChange },
     update: { check: mocks.updateCheck, download: mocks.updateDownload, start: mocks.updateStart, onEvent: mocks.onEvent },
     onEnvChanged: mocks.onChanged, onEnvChecking: mocks.onChecking, onEnvChecked: mocks.onChecked
   }
@@ -97,7 +97,7 @@ describe('App component', () => {
     await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
     expect(screen.getByText('.env.dev')).toBeTruthy()
     expect(screen.getByText('In use')).toBeTruthy()
-    expect(screen.getByText('Same as .env')).toBeTruthy()
+    expect(screen.queryByText('Same as .env')).toBeNull()
   })
 
   it('switches environment from a card', async () => {
@@ -417,37 +417,6 @@ describe('App component', () => {
     await waitFor(() => expect(mocks.projectsSaveFile).toHaveBeenCalledWith('1', '.env', 'WIN=1\nLEFT_B=2\n'))
   })
 
-  it('regression: bulk overwrite right .env.test into left .env and Save shows Same as .env badge (preserving exact bytes)', async () => {
-    let diskEnv = 'APP_ENV=local\n'
-    const diskTest = 'APP_ENV=test\n' // .env.test ends with newline; old code stripped it on save causing md5 mismatch
-    const C = await freshApp()
-    const files = ['.env.dev', '.env.test']
-    mocks.projectsList.mockResolvedValue([{ ...makeProject('1', 'demo'), envFiles: files, activeEnvFile: '' }])
-    mocks.projectsViewFile.mockImplementation(async (_id: string, f: string) => ({ fileName: f, content: diskTest, currentContent: diskEnv }))
-    mocks.projectsSaveFile.mockImplementation(async (_id: string, f: string, content: string) => {
-      if (f === '.env') diskEnv = content
-      return { success: true }
-    })
-    mocks.projectsGet.mockImplementation(async () => ({ ...makeProject('1', 'demo'), envFiles: files, appEnv: diskEnv.trim(), activeEnvFile: '', matchedEnvFiles: diskEnv === diskTest ? ['.env.test'] : [] }))
-    const { container } = render(h(C))
-    await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
-    fireEvent.click(screen.getByLabelText('View config: .env.test'))
-    await waitFor(() => expect(screen.getByText('Copy all to left')).toBeTruthy())
-
-    // Right .env.test overwrites left .env
-    fireEvent.click(screen.getByText('Copy all to left'))
-    fireEvent.click(sideSave('left'))
-    await waitFor(() => expect(mocks.projectsSaveFile).toHaveBeenCalledTimes(1))
-    expect(diskEnv).toBe(diskTest)
-    await waitFor(() => {
-      const matchTag = container.querySelector('.match-tag')
-      expect(matchTag?.textContent).toBe('Same as .env')
-      expect(matchTag?.closest('.env-file-item')?.querySelector('.env-file-name')?.textContent).toBe('.env.test')
-      // .env.test matches content but is NOT the stored "in use" selection
-      expect(matchTag?.closest('.env-file-item')?.querySelector('.in-use-tag')).toBeNull()
-    })
-  })
-
   it('saves global exclude list in Settings and refreshes card envFiles', async () => {
     const C = await freshApp([makeProject('1', 'demo')])
     render(h(C))
@@ -475,32 +444,6 @@ describe('App component', () => {
     await waitFor(() => expect(container.querySelector('.project-exclude-btn')?.classList.contains('has-custom')).toBe(true))
     expect(container.querySelector('.project-exclude-btn')?.closest('.project-card')?.textContent).not.toContain('.env.dev')
     expect(await screen.findByText('Exclude settings saved')).toBeTruthy()
-  })
-
-  it('shows "In use" and "Same as .env" separately (multiple matches allowed, independent of selection)', async () => {
-    const C = await freshApp()
-    // Case 1: all three identical, in-use is .env.local
-    mocks.projectsList.mockResolvedValue([{ ...makeProject('1', 'demo'), envFiles: ['.env.local', '.env.test'], activeEnvFile: '.env.local', matchedEnvFiles: ['.env.local', '.env.test'] }])
-    const { container, unmount } = render(h(C))
-    await waitFor(() => expect(container.querySelectorAll('.match-tag').length).toBe(2))
-    expect(container.querySelectorAll('.in-use-tag').length).toBe(1)
-    const localRow = Array.from(container.querySelectorAll('.env-file-item')).find(r => r.querySelector('.env-file-name')?.textContent === '.env.local') as HTMLElement
-    const testRow = Array.from(container.querySelectorAll('.env-file-item')).find(r => r.querySelector('.env-file-name')?.textContent === '.env.test') as HTMLElement
-    expect(localRow.querySelector('.in-use-tag')?.textContent).toBe('In use')
-    expect(localRow.querySelector('.match-tag')?.textContent).toBe('Same as .env')
-    expect(testRow.querySelector('.in-use-tag')).toBeNull()
-    expect(testRow.querySelector('.match-tag')?.textContent).toBe('Same as .env')
-    unmount()
-
-    // Case 2: .env content matches .env.test while in-use selection is still .env.local
-    mocks.projectsList.mockResolvedValue([{ ...makeProject('1', 'demo'), envFiles: ['.env.local', '.env.test'], activeEnvFile: '.env.local', matchedEnvFiles: ['.env.test'] }])
-    const r2 = render(h(C))
-    await waitFor(() => expect(r2.container.querySelectorAll('.match-tag').length).toBe(1))
-    const rows = r2.container.querySelectorAll('.env-file-item')
-    expect(rows[0].querySelector('.in-use-tag')).toBeTruthy()
-    expect(rows[0].querySelector('.match-tag')).toBeNull()
-    expect(rows[1].querySelector('.in-use-tag')).toBeNull()
-    expect(rows[1].querySelector('.match-tag')).toBeTruthy()
   })
 
   it('Settings modal has always-visible top-right × close and pinned footer Save/Cancel (no scroll needed)', async () => {
@@ -587,15 +530,25 @@ describe('App component', () => {
     expect(screen.queryByText('Compare & Edit')).toBeNull()
   })
 
-  it('Windows merged titlebar applies win-overlay class and syncs native overlay colors with theme', async () => {
+  it('unifies Deepin/Linux and Windows under custom titlebar with min/max/close buttons, hidden on macOS', async () => {
     const C = await freshApp()
-    mocks.appGetInfo.mockResolvedValue({ version: '1.2.3', isDev: false, platform: 'win32', repoUrl: 'https://github.com/x' })
-    const { container } = render(h(C))
-    await waitFor(() => expect(container.querySelector('.app.win-overlay')).toBeTruthy())
-    await waitFor(() => expect(mocks.appSetTitleBarOverlay).toHaveBeenCalledWith('light'))
-    fireEvent.click(screen.getByTitle('Settings'))
-    fireEvent.click(screen.getByText('Dark'))
-    await waitFor(() => expect(mocks.appSetTitleBarOverlay).toHaveBeenCalledWith('dark'))
+    mocks.appGetInfo.mockResolvedValue({ version: '1.2.3', isDev: false, platform: 'linux', repoUrl: 'https://github.com/x' })
+    const { container, unmount } = render(h(C))
+    await waitFor(() => expect(container.querySelector('.app.custom-titlebar')).toBeTruthy())
+    const ctrlBtns = container.querySelectorAll('.window-controls .win-ctrl-btn')
+    expect(ctrlBtns.length).toBe(3)
+    fireEvent.click(container.querySelector('[aria-label="Minimize"]') as HTMLButtonElement)
+    expect(mocks.appWindowControl).toHaveBeenCalledWith('minimize')
+    fireEvent.click(container.querySelector('[aria-label="Maximize"]') as HTMLButtonElement)
+    expect(mocks.appWindowControl).toHaveBeenCalledWith('toggle-maximize')
+    fireEvent.click(container.querySelector('[aria-label="Close window"]') as HTMLButtonElement)
+    expect(mocks.appWindowControl).toHaveBeenCalledWith('close')
+    unmount()
+
+    mocks.appGetInfo.mockResolvedValue({ version: '1.2.3', isDev: false, platform: 'darwin', repoUrl: 'https://github.com/x' })
+    const r2 = render(h(C))
+    await waitFor(() => expect(r2.container.querySelector('.app.custom-titlebar.is-mac')).toBeTruthy())
+    expect(r2.container.querySelector('.window-controls')).toBeNull()
   })
 
   it('shows non-blocking installing progress UI without Restart button when installing event arrives', async () => {
@@ -648,6 +601,44 @@ describe('App component', () => {
       const vals = Array.from(document.querySelectorAll('.compare-pane')[1].querySelectorAll('input')).map(i => (i as HTMLInputElement).value)
       expect(vals).toEqual(['FROM_PROD=1'])
     })
+  })
+
+  it('regression: bulk overwrite right .env.test into left .env preserves exact bytes; in-use follows stored selection', async () => {
+    let diskEnv = 'APP_ENV=local\n'
+    const diskTest = 'APP_ENV=test\n'
+    const files = ['.env.dev', '.env.test']
+    const C = await freshApp()
+    mocks.projectsList.mockResolvedValue([{ ...makeProject('1', 'demo'), envFiles: files, activeEnvFile: '.env.dev' }])
+    mocks.projectsViewFile.mockImplementation(async (_id: string, f: string) => ({ fileName: f, content: diskTest, currentContent: diskEnv }))
+    mocks.projectsSaveFile.mockImplementation(async (_id: string, f: string, content: string) => {
+      if (f === '.env') diskEnv = content
+      return { success: true }
+    })
+    mocks.projectsGet.mockImplementation(async () => ({ ...makeProject('1', 'demo'), envFiles: files, appEnv: diskEnv.trim(), activeEnvFile: '.env.dev' }))
+    const { container } = render(h(C))
+    await waitFor(() => expect(screen.getByText('DEMO')).toBeTruthy())
+    fireEvent.click(screen.getByLabelText('View config: .env.test'))
+    await waitFor(() => expect(screen.getByText('Copy all to left')).toBeTruthy())
+    fireEvent.click(screen.getByText('Copy all to left'))
+    fireEvent.click(sideSave('left'))
+    await waitFor(() => expect(mocks.projectsSaveFile).toHaveBeenCalledTimes(1))
+    expect(diskEnv).toBe(diskTest)
+    await waitFor(() => {
+      const inUseTags = container.querySelectorAll('.in-use-tag')
+      expect(inUseTags.length).toBe(1)
+      expect(inUseTags[0].closest('.env-file-item')?.querySelector('.env-file-name')?.textContent).toBe('.env.dev')
+      expect(container.querySelectorAll('.match-tag').length).toBe(0)
+    })
+  })
+
+  it('shows only one In use badge on the selected profile and no content-match badges', async () => {
+    const C = await freshApp()
+    mocks.projectsList.mockResolvedValue([{ ...makeProject('1', 'demo'), envFiles: ['.env.local', '.env.test'], activeEnvFile: '.env.test' }])
+    const { container } = render(h(C))
+    await waitFor(() => expect(container.querySelectorAll('.in-use-tag').length).toBe(1))
+    expect(container.querySelectorAll('.match-tag').length).toBe(0)
+    const inUseRow = container.querySelector('.in-use-tag')?.closest('.env-file-item')
+    expect(inUseRow?.querySelector('.env-file-name')?.textContent).toBe('.env.test')
   })
 
   it('opens Settings, validates and saves interval', async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { diffLines, alignLines, computeHunks, applyHunkLeftToRight, applyHunkRightToLeft, sameEnvContent, toLines } from '../../src/shared/diff'
+import { diffLines, alignLines, computeHunks, applyHunkLeftToRight, applyHunkRightToLeft } from '../../src/shared/diff'
 
 describe('alignLines (PhpStorm side-by-side alignment)', () => {
   it('pads null placeholders so both sides share row positions and reconstruct originals', () => {
@@ -87,36 +87,3 @@ describe('computeHunks and hunk merge helpers (JetBrains block copy)', () => {
   })
 })
 
-describe('sameEnvContent === diff view zero differences (invariant)', () => {
-  it('ignores CRLF and trailing single newline identically to the diff view, and never disagrees with 0 diff rows', () => {
-    expect(sameEnvContent('A=1\r\nB=2\r\n', 'A=1\nB=2')).toBe(true)
-    expect(sameEnvContent('A=1\n', 'A=1')).toBe(true)
-    expect(sameEnvContent('A=1\n\n', 'A=1\n')).toBe(false) // extra blank line is a real diff line
-
-    const samples = [
-      '', 'A=1', 'A=1\n', 'A=1\r\n', 'A=1\r\nB=2\n', 'A=1\nB=2',
-      'A=1\n\n', '#c\nA=1\n', '#c\r\nA=1', 'B=2\nA=1\n'
-    ]
-    for (const a of samples) {
-      for (const b of samples) {
-        const aligned = alignLines(toLines(a), toLines(b))
-        const zeroDiffRows = aligned.length === toLines(a).length && aligned.every(r => r.left === r.right)
-        expect(sameEnvContent(a, b)).toBe(zeroDiffRows)
-      }
-    }
-  })
-
-  it('after applying every hunk from source to target via arrows, lines match so Active matches', () => {
-    let l = toLines('# dev\r\nA=1\r\nB=old\r\n')
-    let r = toLines('A=1\nB=new\nC=extra\n')
-    while (true) {
-      const hs = computeHunks(l, r)
-      if (hs.length === 0) break
-      r = applyHunkLeftToRight(l, r, hs[0])
-    }
-    // Same line contents -> joining with LF and trailing newline yields sameEnvContent true
-    const lText = l.join('\n') + (l.length ? '\n' : '')
-    const rText = r.join('\n') + (r.length ? '\n' : '')
-    expect(sameEnvContent(lText, rText)).toBe(true)
-  })
-})

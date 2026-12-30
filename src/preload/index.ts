@@ -24,7 +24,12 @@ const api = {
     getInfo: () => ipcRenderer.invoke('app:get-info'),
     selectFolder: () => ipcRenderer.invoke('app:select-folder'),
     openExternal: (url: string) => ipcRenderer.invoke('app:openExternal', url),
-    setTitleBarOverlay: (theme: 'light' | 'dark') => ipcRenderer.invoke('app:titlebar-overlay', theme)
+    windowControl: (action: 'minimize' | 'toggle-maximize' | 'close') => ipcRenderer.invoke('app:window-control', action),
+    onMaximizeChange: (cb: (maximized: boolean) => void) => {
+      const l = (_e: unknown, maximized: boolean) => cb(maximized)
+      ipcRenderer.on('window-maximize-changed', l)
+      return () => ipcRenderer.removeListener('window-maximize-changed', l)
+    }
   },
   update: {
     check: () => ipcRenderer.invoke('update:check'),

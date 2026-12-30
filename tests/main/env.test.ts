@@ -112,25 +112,6 @@ describe('env services', () => {
     expect(readRawFile(fp)).toBe('A=1')
   })
 
-  it('getMatchedEnvFiles returns ALL files whose content matches current .env (mocked fs)', async () => {
-    const { getMatchedEnvFiles } = await import('../../src/main/services/env')
-    const files: Record<string, string> = {
-      '/p/.env': 'A=1\n',
-      '/p/.env.a': 'A=1',
-      '/p/.env.b': 'A=1\r\n',
-      '/p/.env.c': 'A=2'
-    }
-    const ex = vi.spyOn(fs, 'existsSync').mockImplementation((p: unknown) => String(p) in files)
-    const rd = vi.spyOn(fs, 'readFileSync').mockImplementation(((p: unknown) => files[String(p)] ?? '') as never)
-    expect(getMatchedEnvFiles('/p', [])).toEqual([])
-    expect(getMatchedEnvFiles('/p', ['.env.a', '.env.b', '.env.c'])).toEqual(['.env.a', '.env.b'])
-    // .env 不存在时即使有空文件也不误匹配
-    ex.mockImplementation(() => false)
-    expect(getMatchedEnvFiles('/p', ['.env.a'])).toEqual([])
-    ex.mockRestore()
-    rd.mockRestore()
-  })
-
   it('md5 is stable and hashStr is deterministic', async () => {
     const { md5, hashStr } = await import('../../src/main/services/env')
     expect(md5('abc')).toBe('900150983cd24fb0d6963f7d28e17f72')

@@ -32,8 +32,6 @@ const en = {
   notSet: 'Not set',
   inUseBadge: 'In use',
   inUseTagTitle: 'Currently selected environment profile',
-  matchContentBadge: 'Same as .env',
-  matchContentTagTitle: 'Current .env has identical content to this file',
   reapplyTitle: 'Re-apply this config (overwrite current .env)',
   switchTitle: 'Switch to this environment',
   noEnvFiles: 'No .env.xxx config files',
@@ -157,6 +155,10 @@ const en = {
   noDebPackage: 'Downloaded .deb package not found. Please download the update again.',
   debInstallFailed: 'Package installation failed or authorization was cancelled (exit code {code}). The app was not restarted.',
   debInstallTimeout: 'Package installation timed out (5 minutes). Please check the system package manager and retry.',
+  winMinimize: 'Minimize',
+  winMaximize: 'Maximize',
+  winRestore: 'Restore',
+  winClose: 'Close window',
   refreshFailToast: 'Refresh failed. Please try again.'
 }
 
@@ -184,8 +186,6 @@ const zh: Record<MessageKey, string> = {
   notSet: '未设置',
   inUseBadge: '使用中',
   inUseTagTitle: '当前选用的环境配置（通过切换设置）',
-  matchContentBadge: '与 .env 一致',
-  matchContentTagTitle: '当前 .env 与此文件内容一致',
   reapplyTitle: '重新套用此配置（覆盖当前 .env）',
   switchTitle: '切换到该环境',
   noEnvFiles: '暂无 .env.xxx 配置文件',
@@ -309,6 +309,10 @@ const zh: Record<MessageKey, string> = {
   noDebPackage: '未找到已下载的 .deb 安装包，请重新下载更新后再试。',
   debInstallFailed: '安装包安装失败或授权已取消（退出码 {code}），应用未退出。',
   debInstallTimeout: '安装超时（5 分钟未完成）。请检查系统软件包管理器状态后重试。',
+  winMinimize: '最小化',
+  winMaximize: '最大化',
+  winRestore: '还原',
+  winClose: '关闭窗口',
   refreshFailToast: '刷新失败，请稍后重试'
 }
 

@@ -57,21 +57,24 @@ describe('app IPC handlers', () => {
   })
 })
 
-describe('titlebar overlay IPC handler', () => {
-  it('updates native caption overlay colors by effective theme', async () => {
+describe('window control IPC handler', () => {
+  it('minimizes, toggles maximize/unmaximize, and closes target window', async () => {
     const handlers = new Map<string, (...a: any[]) => any>()
-    const fakeWin = { isDestroyed: () => false, setTitleBarOverlay: vi.fn() }
+    let maxed = false
+    const fakeWin = {
+      isDestroyed: () => false, isMaximized: () => maxed,
+      minimize: vi.fn(), maximize: vi.fn(() => { maxed = true }), unmaximize: vi.fn(() => { maxed = false }), close: vi.fn()
+    }
     const { ipcMain } = await import('electron')
     registerAppIpc({
       ipcMain: { handle: (ch: string, fn: (...a: any[]) => any) => handlers.set(ch, fn) } as any,
       getWindow: () => fakeWin as any,
-      dialog: {} as any, shell: {} as any,
-      getInfoPayload: () => ({})
+      dialog: {} as any, shell: {} as any, getInfoPayload: () => ({})
     })
-    const h = handlers.get(IPC_CHANNELS.APP_SET_TITLEBAR_OVERLAY)!
-    h(null, 'dark')
-    expect(fakeWin.setTitleBarOverlay).toHaveBeenCalledWith({ color: '#1e1e20', symbolColor: '#e5e5e7', height: 44 })
-    h(null, 'light')
-    expect(fakeWin.setTitleBarOverlay).toHaveBeenCalledWith({ color: '#f5f5f7', symbolColor: '#3a3a3c', height: 44 })
+    const h = handlers.get(IPC_CHANNELS.APP_WINDOW_CONTROL)!
+    h(null, 'minimize'); expect(fakeWin.minimize).toHaveBeenCalled()
+    h(null, 'toggle-maximize'); expect(fakeWin.maximize).toHaveBeenCalled()
+    h(null, 'toggle-maximize'); expect(fakeWin.unmaximize).toHaveBeenCalled()
+    h(null, 'close'); expect(fakeWin.close).toHaveBeenCalled()
   })
 })

@@ -50,11 +50,8 @@ describe('project service', () => {
     expect(view.envFiles).toEqual(['.env.dev'])
     expect(view.appName).toBe('demo')
     expect(view.activeEnvFile).toBe('.env.dev')
-    expect(view.matchedEnvFiles).toContain('.env.dev')
-    // 选用配置与内容匹配分离：stored 选择是 .env.other 时 activeEnvFile 返回它，matchedEnvFiles 仍按内容算
     const v2 = await svc.buildProjectView({ id: '1', name: 'demo', dir, activeEnvFile: '.env.other' })
     expect(v2.activeEnvFile).toBe('.env.other')
-    expect(v2.matchedEnvFiles).toEqual(['.env.dev'])
   })
 
   it('getProjectInfo returns empty info for a missing directory', async () => {

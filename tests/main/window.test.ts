@@ -12,8 +12,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('electron', () => ({
   Menu: { setApplicationMenu: mocks.setApplicationMenu },
   shell: { openExternal: mocks.openExternal },
+  nativeTheme: { shouldUseDarkColors: false },
   BrowserWindow: class {
-    webContents = { setWindowOpenHandler: mocks.setWindowOpenHandler, openDevTools: mocks.openDevTools }
+    webContents = { setWindowOpenHandler: mocks.setWindowOpenHandler, openDevTools: mocks.openDevTools, send: vi.fn() }
+    on = vi.fn()
     constructor(opts: unknown) { mocks.BrowserWindowCtor(opts) }
   }
 }))
@@ -77,18 +79,20 @@ describe('createMainWindow', () => {
   })
 })
 
-describe('createMainWindow platform titlebar styles', () => {
+describe('createMainWindow unified titlebar per platform', () => {
   const origPlatform = process.platform
-  it('uses hidden titleBarStyle with native overlay on win32 and hiddenInset on darwin', () => {
-    const logger = { log: vi.fn() } as unknown as Parameters<typeof createMainWindow>[0]
-    Object.defineProperty(process, 'platform', { value: 'win32' })
-    createMainWindow(logger)
-    expect(mocks.BrowserWindowCtor.mock.calls.at(-1)?.[0]).toMatchObject({ titleBarStyle: 'hidden', titleBarOverlay: { height: 44 } })
+  afterAll(() => Object.defineProperty(process, 'platform', { value: origPlatform }))
+  const logger = { log: vi.fn() } as unknown as Parameters<typeof createMainWindow>[0]
+
+  it('uses frameless window on Linux (incl. Deepin) and Windows, native inset on macOS', () => {
+    for (const p of ['linux', 'win32']) {
+      Object.defineProperty(process, 'platform', { value: p })
+      createMainWindow(logger)
+      expect(mocks.BrowserWindowCtor.mock.calls.at(-1)?.[0]).toMatchObject({ frame: false })
+      expect(mocks.BrowserWindowCtor.mock.calls.at(-1)?.[0].titleBarStyle).toBeUndefined()
+    }
     Object.defineProperty(process, 'platform', { value: 'darwin' })
     createMainWindow(logger)
-    expect(mocks.BrowserWindowCtor.mock.calls.at(-1)?.[0]).toMatchObject({ titleBarStyle: 'hiddenInset' })
-    Object.defineProperty(process, 'platform', { value: origPlatform })
+    expect(mocks.BrowserWindowCtor.mock.calls.at(-1)?.[0]).toMatchObject({ frame: true, titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 12, y: 16 } })
   })
-  afterAll(() => Object.defineProperty(process, 'platform', { value: origPlatform }))
 })
-

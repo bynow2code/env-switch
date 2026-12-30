@@ -31,14 +31,13 @@ export function registerAppIpc(deps: AppIpcDeps): void {
     if (/^https?:\/\//i.test(url)) await shell.openExternal(url)
   })
 
-  ipcMain.handle(IPC_CHANNELS.APP_SET_TITLEBAR_OVERLAY, (_e: unknown, theme: unknown) => {
+  ipcMain.handle(IPC_CHANNELS.APP_WINDOW_CONTROL, (_e: unknown, action: unknown) => {
     const win = getWindow()
-    if (!win || win.isDestroyed() || typeof win.setTitleBarOverlay !== 'function') return
-    const dark = theme === 'dark'
-    win.setTitleBarOverlay({
-      color: dark ? '#1e1e20' : '#f5f5f7',
-      symbolColor: dark ? '#e5e5e7' : '#3a3a3c',
-      height: 44
-    })
+    if (!win || win.isDestroyed()) return
+    if (action === 'minimize') win.minimize()
+    else if (action === 'toggle-maximize') {
+      if (win.isMaximized()) win.unmaximize()
+      else win.maximize()
+    } else if (action === 'close') win.close()
   })
 }
