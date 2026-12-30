@@ -2,7 +2,7 @@
 
 > Language: **English** · [简体中文](README_CN.md)
 
-**One-click switching for your project's environment settings.** EnvSwitch puts all of a project's `.env` settings files into one clean window, so you can switch between local, test, and live settings with a single click — no folders to dig through, no copy-pasting by hand.
+**One-click switching for your project's environment settings.** EnvSwitch puts all of a project's `.env` settings files into one clean window, so you can switch between local, dev, and test settings with a single click — no folders to dig through, no copy-pasting by hand.
 
 ---
 
@@ -11,7 +11,7 @@
 ## Is this for you?
 
 **EnvSwitch is a good fit if:**
-- Your project folder has files like `.env.development`, `.env.local`, `.env.staging`, or `.env.production` and you switch between them often.
+- Your project folder has files like `.env.development`, `.env.local`, `.env.dev`, or `.env.test` and you switch between them often during local development.
 - You are tired of opening files and copy-pasting settings, or typing copy commands in a terminal.
 - You want to compare two settings files side by side and copy over just the lines you need before switching.
 - You manage several projects and want all of their settings in one place on your Windows, Mac, or Linux computer (including projects inside WSL on Windows).
@@ -50,6 +50,12 @@ Go to the **[Releases page](https://github.com/bynow2code/envswitch/releases)** 
 - **Linux**:
   - Pick **AppImage** if you want to run it straight away without installing (if double-clicking doesn't open it, right-click the file → **Properties → Permissions** and allow running it as a program).
   - Pick **.deb** if you're on Debian / Ubuntu / Deepin and prefer installing it normally (double-click and open with your software installer).
+  - Pick **.rpm** if you're on Fedora / RHEL / CentOS / openSUSE (install with your software installer, or run `sudo dnf install ./EnvSwitch-x.x.x-x86_64.rpm` in Terminal).
+  - Pick **Flatpak** (`.flatpak` single-file bundle) if you prefer sandboxed apps (requires [Flatpak](https://flatpak.org/setup/) and a [Flathub](https://flathub.org/setup) remote so it can pull the Freedesktop runtime on first install).
+    - Install with: `flatpak install --user ./EnvSwitch-x.x.x-x86_64.flatpak`, then find EnvSwitch in your app launcher or run `flatpak run com.envswitch.app`.
+    - Flatpak notes:
+      - Flatpak runs in a sandbox and keeps its own settings/data in `~/.var/app/com.envswitch.app/` — it does **not** share project cards with `.deb`/`.rpm` versions of EnvSwitch on the same machine.
+      - Because the app folder is read-only inside the sandbox, in-app auto-update is turned off. To upgrade, download the new `.flatpak` from Releases and run `flatpak install --user` again (your settings stay intact). The app can only read/write project folders inside your **home directory**.
 
 ## First launch: "Unknown developer" or "cannot be opened"?
 
@@ -108,7 +114,7 @@ Good to know:
 ### 2. Switch your settings
 
 - On each card, the **`.env`** panel at the top shows `APP_NAME` (application name) and `APP_ENV` (environment name) read from your current `.env`. **Not set** means that item isn't written in `.env`.
-- Below it, each row is one of your config files (for example `.env.local`, `.env.prod`).
+- Below it, each row is one of your config files (for example `.env.local`, `.env.dev`, `.env.test`).
 - Click the **arrow button →** on the row you want. EnvSwitch copies that file's settings into `.env`, marks that row green with **In use**, and shows a brief confirmation at the top of the window.
 - **In use** remembers the profile you last switched to (and survives restarting the app). It does not check whether `.env` has since been edited by hand — use **Compare** whenever you want to see the real line-by-line difference.
 
@@ -156,14 +162,14 @@ Click the **gear icon** (**Settings**) at the top-left. Everything is grouped in
 By default EnvSwitch also quietly checks for updates once when it starts (turn this off with **Check for updates on launch**). Background checks never interrupt you with pop-ups — only the **!** badge on the gear icon lights up.
 
 Notes for different systems:
-- On **Linux `.deb`** installs, your computer will ask for your password (or show an authorization prompt) to install the package. The app window stays responsive while it installs, and closes and reopens automatically once done.
+- On **Linux `.deb` / `.rpm`** installs, your computer will ask for your password (or show an authorization prompt) to install the package. The app window stays responsive while it installs, and closes and reopens automatically once done.
 - On **macOS**, keep EnvSwitch in your **Applications** folder. Auto-update downloads the new version, verifies its checksum, replaces the app, and clears the quarantine flag so macOS doesn't block the updated app again. If it can't replace the app in place (for example it's running from Downloads), it will offer the manual download page instead.
 
 ## Supported computers
 
 - **Windows 10 / 11** (64-bit)
 - **macOS** (Apple Silicon M-series and Intel Macs)
-- **Linux** (64-bit, AppImage or Debian/Ubuntu/Deepin `.deb`)
+- **Linux** (64-bit, AppImage, Debian/Ubuntu/Deepin `.deb`, Fedora/RHEL/openSUSE `.rpm`, or Flatpak)
 
 ## Common questions
 

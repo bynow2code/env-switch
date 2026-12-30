@@ -30,6 +30,17 @@ export function registerUpdater(deps: UpdaterDeps): void {
     return
   }
 
+  // Flatpak 沙箱内应用目录只读，electron-updater 也无法识别其格式；只给手动安装提示，不跑自更新
+  if (process.platform === 'linux' && process.env.FLATPAK_ID) {
+    log('[UPDATE] Flatpak 沙箱环境：跳过内置自更新')
+    ipcMain.handle('update:check', () =>
+      send({ type: 'error', message: t(lang(), 'flatpakUpdateHint') })
+    )
+    ipcMain.handle('update:download', () => {})
+    ipcMain.handle('update:start', () => {})
+    return
+  }
+
   const common = { ipcMain, app, shell, log, logErr: deps.logErr, send: progress.send, progress, getLang: lang }
   if (process.platform === 'darwin') {
     registerMacUpdater(common)

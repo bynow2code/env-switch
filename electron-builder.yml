@@ -36,6 +36,10 @@ linux:
       arch: [x64]
     - target: deb
       arch: [x64]
+    - target: rpm
+      arch: [x64]
+    - target: flatpak
+      arch: [x64]
   artifactName: ${productName}-${version}-${arch}.${ext}
   extraResources:
     - from: build/icon.png
@@ -47,6 +51,13 @@ linux:
       Categories: Development;Utility;
       StartupWMClass: env-switch
   synopsis: ENV configuration switcher for .env files
+
+flatpak:
+  runtime: org.freedesktop.Platform
+  runtimeVersion: '24.08'
+  sdk: org.freedesktop.Sdk
+  base: org.electronjs.Electron2.BaseApp
+  baseVersion: '24.08'
 
 nsis:
   oneClick: true

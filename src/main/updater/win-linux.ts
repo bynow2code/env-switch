@@ -115,8 +115,8 @@ function relaunch(target: string): void {
 export function registerWinLinuxUpdater(deps: UpdaterCommonDeps & { isAppImage?: boolean }): void {
   const { ipcMain, app, log, send, progress } = deps
   const lang = () => deps.getLang ? deps.getLang() : 'en'
-  let lastDownloadedDeb: string | null = null
-  let debInstalling = false
+  let lastDownloadedPkg: string | null = null
+  let pkgInstalling = false
 
   autoUpdater.autoDownload = false
   // 显式安装只在用户点击按钮时走我们自己的异步路径；禁止 electron-updater 在关窗时同步执行安装
@@ -139,8 +139,8 @@ export function registerWinLinuxUpdater(deps: UpdaterCommonDeps & { isAppImage?:
     send({ type: 'downloading', progress: percent })
   })
   autoUpdater.on('update-downloaded', (info: any) => {
-    lastDownloadedDeb = (info && (info.downloadedFile || info.file)) || (autoUpdater as any).downloadedUpdateHelper?.file || null
-    log(`[UPDATE] update-downloaded, version = ${info && info.version}, file = ${lastDownloadedDeb}`)
+    lastDownloadedPkg = (info && (info.downloadedFile || info.file)) || (autoUpdater as any).downloadedUpdateHelper?.file || null
+    log(`[UPDATE] update-downloaded, version = ${info && info.version}, file = ${lastDownloadedPkg}`)
     send({ type: 'downloaded', version: info.version })
   })
   autoUpdater.on('error', (err: any) => {
@@ -176,39 +176,43 @@ export function registerWinLinuxUpdater(deps: UpdaterCommonDeps & { isAppImage?:
         autoUpdater.quitAndInstall(false, true)
         return
       }
-      // Linux deb：electron-updater 内置 DebUpdater 用 spawnSync 跑 dpkg，会把主进程卡死数十秒。
-      // 改为异步 spawn pkexec dpkg -i（数组传参无 shell），期间界面保持可交互并显示安装进度。
+      // Linux deb/rpm：electron-updater 内置 DebUpdater/RpmUpdater 用 spawnSync 跑包管理器，会把主进程卡死数十秒。
+      // 改为异步 spawn pkexec dpkg -i 或 rpm -U --replacepkgs（数组传参无 shell），期间界面保持可交互并显示安装进度。
       const runningAppImage = process.env.APPIMAGE
       if (!runningAppImage) {
-        if (debInstalling) { log('[UPDATE] .deb 安装已在进行中，忽略重复点击'); return }
-        const debPath = (autoUpdater as any).downloadedUpdateHelper?.file || lastDownloadedDeb
-        if (!debPath || typeof debPath !== 'string' || !debPath.endsWith('.deb') || !existsSync(debPath)) {
+        if (pkgInstalling) { log('[UPDATE] 安装包安装已在进行中，忽略重复点击'); return }
+        const pkgPath = (autoUpdater as any).downloadedUpdateHelper?.file || lastDownloadedPkg
+        const isDeb = typeof pkgPath === 'string' && pkgPath.endsWith('.deb')
+        const isRpm = typeof pkgPath === 'string' && pkgPath.endsWith('.rpm')
+        if (!pkgPath || (!isDeb && !isRpm) || !existsSync(pkgPath)) {
           send({ type: 'error', message: t(lang(), 'noDebPackage') })
           return
         }
-        debInstalling = true
+        pkgInstalling = true
         ;(autoUpdater as any).autoInstallOnAppQuit = false
         ;(autoUpdater as any).quitAndInstallCalled = true
         send({ type: 'installing' })
         const isRoot = typeof process.getuid === 'function' && process.getuid() === 0
-        const cmd = isRoot ? 'dpkg' : resolvePkexec()
-        const args = isRoot ? ['-i', debPath] : ['dpkg', '-i', debPath]
-        log(`[UPDATE] 异步执行 deb 安装: ${cmd} ${args.join(' ')}`)
+        const tool = isDeb ? 'dpkg' : 'rpm'
+        const toolArgs = isDeb ? ['-i', pkgPath] : ['-U', '--replacepkgs', pkgPath]
+        const cmd = isRoot ? tool : resolvePkexec()
+        const args = isRoot ? toolArgs : [tool, ...toolArgs]
+        log(`[UPDATE] 异步执行包安装: ${cmd} ${args.join(' ')}`)
         void runAsyncCommand(cmd, args, 5 * 60 * 1000).then((res) => {
           if (res.code === 0) {
-            log('[UPDATE] deb 安装成功，准备重启应用')
+            log('[UPDATE] 包安装成功，准备重启应用')
             app.relaunch()
             app.releaseSingleInstanceLock()
             app.quit()
           } else {
-            debInstalling = false
-            log(`[UPDATE] deb 安装返回非零码 ${res.code}: ${res.stderrTail}`)
+            pkgInstalling = false
+            log(`[UPDATE] 包安装返回非零码 ${res.code}: ${res.stderrTail}`)
             send({ type: 'error', message: t(lang(), 'debInstallFailed', { code: res.code }) })
           }
         }).catch((e) => {
-          debInstalling = false
+          pkgInstalling = false
           const msg = e instanceof Error && e.message === 'timeout' ? t(lang(), 'debInstallTimeout') : t(lang(), 'debInstallFailed', { code: -1 })
-          log(`[UPDATE] deb 安装异常: ${e instanceof Error ? e.message : String(e)}`)
+          log(`[UPDATE] 包安装异常: ${e instanceof Error ? e.message : String(e)}`)
           send({ type: 'error', message: msg })
         })
         return

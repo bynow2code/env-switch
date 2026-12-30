@@ -46,6 +46,25 @@ describe('registerUpdater dispatch', () => {
     expect(deps.send).toHaveBeenCalledWith({ type: 'error', message: '当前为开发模式，自动更新仅在打包版本中可用。' })
   })
 
+  it('uses manual Flatpak update prompt on linux when FLATPAK_ID is set (no electron-updater)', () => {
+    const orig = process.platform
+    Object.defineProperty(process, 'platform', { value: 'linux' })
+    process.env.FLATPAK_ID = 'com.envswitch.app'
+    deps.app.isPackaged = true
+    try {
+      registerUpdater({ ...deps, getLang: () => 'zh' })
+      handlers.get('update:check')!()
+      expect(deps.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: expect.stringContaining('Flatpak') }))
+      handlers.get('update:download')!()
+      handlers.get('update:start')!()
+      expect(mocks.registerWinLinuxUpdater).not.toHaveBeenCalled()
+      expect(mocks.registerMacUpdater).not.toHaveBeenCalled()
+    } finally {
+      delete process.env.FLATPAK_ID
+      Object.defineProperty(process, 'platform', { value: orig })
+    }
+  })
+
   it('dispatches to mac updater on darwin', () => {
     const orig = process.platform
     Object.defineProperty(process, 'platform', { value: 'darwin' })

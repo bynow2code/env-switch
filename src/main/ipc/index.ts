@@ -42,7 +42,8 @@ export function registerIpc(deps: RegisterIpcDeps): void {
     logFilePath,
     repoUrl: 'https://github.com/bynow2code/envswitch',
     locale: app.getLocale(),
-    platform: process.platform
+    platform: process.platform,
+    isFlatpak: !!process.env.FLATPAK_ID
   })
 
   registerProjectIpc({

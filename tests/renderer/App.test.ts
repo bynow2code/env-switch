@@ -551,6 +551,17 @@ describe('App component', () => {
     expect(r2.container.querySelector('.window-controls')).toBeNull()
   })
 
+  it('skips background launch update check on Flatpak builds', async () => {
+    mocks.settingsGet.mockResolvedValue({ wslPollInterval: 10000, language: 'auto', autoCheckUpdates: true, theme: 'auto' })
+    mocks.appGetInfo.mockResolvedValue({ version: '1.2.3', isDev: false, platform: 'linux', isFlatpak: true, repoUrl: 'https://github.com/x' })
+    mocks.updateCheck.mockClear()
+    const C = await freshApp()
+    render(h(C))
+    await waitFor(() => expect(mocks.appGetInfo).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 30))
+    expect(mocks.updateCheck).not.toHaveBeenCalled()
+  })
+
   it('shows non-blocking installing progress UI without Restart button when installing event arrives', async () => {
     const C = await freshApp()
     let eventCb: (e: any) => void = () => {}

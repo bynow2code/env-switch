@@ -52,6 +52,7 @@ export interface AppInfo {
   repoUrl: string
   locale: string
   platform?: string
+  isFlatpak?: boolean
 }
 
 export type UpdateEvent =

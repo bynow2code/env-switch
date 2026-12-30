@@ -499,7 +499,7 @@ function App() {
           if (info.locale) setAppLocale(info.locale)
         }
         // 启动时静默后台检查更新：不自动弹窗，有新版本时在设置按钮上显示提醒角标
-        if (d && d.autoCheckUpdates !== false && (!info || !info.isDev)) {
+        if (d && d.autoCheckUpdates !== false && (!info || (!info.isDev && !info.isFlatpak))) {
           setManualUpdate(false)
           updateApi.check().catch(() => {})
         }

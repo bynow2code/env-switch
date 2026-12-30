@@ -269,6 +269,34 @@ describe('win-linux updater (aligned with easy-ops)', () => {
     uidSpy.mockRestore()
   })
 
+  it('Linux rpm install runs async pkexec rpm -U without electron-updater sync RpmUpdater and relaunches on success', async () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' })
+    delete process.env.APPIMAGE
+    const uidSpy = vi.spyOn(process, 'getuid').mockReturnValue(1000)
+    ;(mocks.autoUpdater as any).downloadedUpdateHelper = { file: '/tmp/cache/update.rpm' }
+    const cbs: Record<string, ((...a: any[]) => void)[]> = {}
+    const fakeChild: any = {
+      stdout: { on: vi.fn() }, stderr: { on: vi.fn() }, kill: vi.fn(),
+      on: (ev: string, cb: (...a: any[]) => void) => { (cbs[ev] ||= []).push(cb); return fakeChild }
+    }
+    mocks.spawn.mockImplementation(() => fakeChild)
+    const { deps, handlers, app, send } = makeDeps('linux')
+    registerWinLinuxUpdater(deps)
+    handlers.get(IPC_CHANNELS.UPDATE_START)!()
+
+    expect(send).toHaveBeenCalledWith({ type: 'installing' })
+    expect(mocks.autoUpdater.quitAndInstall).not.toHaveBeenCalled()
+    expect(mocks.spawn).toHaveBeenCalledWith('/usr/bin/pkexec', ['rpm', '-U', '--replacepkgs', '/tmp/cache/update.rpm'], expect.objectContaining({ stdio: ['ignore', 'pipe', 'pipe'] }))
+    expect(app.quit).not.toHaveBeenCalled()
+
+    cbs['close'].forEach(cb => cb(0, null))
+    await new Promise((r) => setTimeout(r, 10))
+    expect(app.relaunch).toHaveBeenCalledTimes(1)
+    expect(app.releaseSingleInstanceLock).toHaveBeenCalledTimes(1)
+    expect(app.quit).toHaveBeenCalledTimes(1)
+    uidSpy.mockRestore()
+  })
+
   it('Linux deb install reports missing downloaded package instead of spawning', () => {
     Object.defineProperty(process, 'platform', { value: 'linux' })
     delete process.env.APPIMAGE

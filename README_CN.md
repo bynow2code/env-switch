@@ -2,7 +2,7 @@
 
 > 语言：**简体中文** · [English](README.md)
 
-**一键切换项目环境配置的小工具。** EnvSwitch 把一个项目的所有 `.env` 配置文件收进同一个清爽的小窗口里，本地、测试、正式配置之间想换就换，点一下就行——不用翻文件夹，也不用复制粘贴。
+**一键切换项目环境配置的小工具。** EnvSwitch 把一个项目的所有 `.env` 配置文件收进同一个清爽的小窗口里，本地开发、测试联调配置之间想换就换，点一下就行——不用翻文件夹，也不用复制粘贴。
 
 ---
 
@@ -11,7 +11,7 @@
 ## 这软件适合我吗？
 
 **如果你有下面的习惯，EnvSwitch 会很合你用：**
-- 项目文件夹里有 `.env.development`、`.env.local`、`.env.staging`、`.env.production` 这类好几个配置，平时经常要来回换。
+- 项目文件夹里有 `.env.development`、`.env.local`、`.env.dev`、`.env.test` 这类好几个本地开发配置，平时开发联调经常要来回换。
 - 嫌手动打开文件复制粘贴麻烦，也不想为了换个配置去敲命令行。
 - 想在切换前把两份配置并排比一比，或者只把需要的某几行差异合过去。
 - 同时管好几个项目，想把它们的配置都放在电脑上的一个窗口里统一管（Windows、Mac、Linux 都能用；Windows 上装在 WSL 里的项目也能管）。
@@ -50,6 +50,12 @@
 - **Linux**：
   - 想免安装、下载完直接用：选 **AppImage**（如果双击没反应，右键文件 → **属性 → 权限**，勾选“允许作为程序执行文件”再双击即可）。
   - 用的是 Debian / Ubuntu / Deepin 系统、想装进系统菜单里：选 **.deb**（下载后双击，用系统自带的软件安装器打开安装）。
+  - 用的是 Fedora / RHEL / CentOS / openSUSE 等 rpm 系发行版：选 **.rpm**（用系统软件安装器打开，或在终端执行 `sudo dnf install ./EnvSwitch-x.x.x-x86_64.rpm`）。
+  - 想用沙箱隔离版：选 **Flatpak**（`.flatpak` 单文件包，电脑需已装 [Flatpak](https://flatpak.org/setup/) 并配置 [Flathub](https://flathub.org/setup) 源以便首次安装时拉取基础运行库）。
+    - 终端安装命令：`flatpak install --user ./EnvSwitch-x.x.x-x86_64.flatpak`，装完在启动器里找 EnvSwitch，或运行 `flatpak run com.envswitch.app`。
+    - Flatpak 使用前须知：
+      - 沙箱内配置数据独立存放在 `~/.var/app/com.envswitch.app/` 下，**不会和电脑上 `.deb` / `.rpm` 版的项目卡片互通**。
+      - 沙箱内程序目录只读，因此关闭了软件内自动更新。升级时去 Releases 下载新版 `.flatpak` 再执行一次 `flatpak install --user` 即可（原有配置保留）；且只能读写你**个人主目录（home）里面**的项目文件夹。
 
 ## 第一次打开提示「未知开发者」或「无法打开」怎么办？
 
@@ -108,7 +114,7 @@ xattr -dr com.apple.quarantine /Applications/EnvSwitch.app
 ### 2. 切换配置
 
 - 每张卡片上方的 **`.env` 面板**显示当前 `.env` 里读到的 `APP_NAME`（应用名称）和 `APP_ENV`（环境名称）。显示 **Not set（未设置）** 表示 `.env` 里没写这一项。
-- 下面的列表每一行就是一份可选配置（比如 `.env.local`、`.env.prod`）。
+- 下面的列表每一行就是一份可选配置（比如 `.env.local`、`.env.dev`、`.env.test`）。
 - 点你想要的那份右侧的**箭头按钮 →**，EnvSwitch 就会把它的内容写进 `.env`，把该行标绿并加上 **「使用中」** 标签，同时在窗口顶部弹出一条成功提示。
 - **「使用中」记的是你上次选用的那份配置**（关掉软件重开也会保留）。它不代表 `.env` 后来没被手动改过——如果你自己改了 `.env`，想确认改动了哪里，点「对比」看真实差异即可。
 
@@ -156,14 +162,14 @@ xattr -dr com.apple.quarantine /Applications/EnvSwitch.app
 默认情况下软件每次启动也会悄悄在后台检查一次更新（可在设置里关掉 **启动时检查更新** 开关）。后台发现新版本时不会弹窗打扰你，只会在齿轮图标上亮一个 **!** 提醒。
 
 不同系统的小提醒：
-- **Linux `.deb`** 版本更新时会弹出系统授权窗口要求输入电脑密码，这是正常的安装权限确认。输完密码后安装过程在后台异步执行，**软件界面不会卡死**，还会显示“正在安装更新包”的动态进度条，装完自动关闭并重新打开。
+- **Linux `.deb` / `.rpm`** 版本更新时会弹出系统授权窗口要求输入电脑密码，这是正常的安装权限确认。输完密码后安装过程在后台异步执行，**软件界面不会卡死**，还会显示“正在安装更新包”的动态进度条，装完自动关闭并重新打开。
 - **macOS** 请尽量把软件放在 **Applications（应用程序）** 文件夹里用。内置更新器会自动下载新版 zip、核对 sha512 完整性、替换 `.app` 并清除隔离标记，更新后不会再被 Gatekeeper 拦截。如果软件不在可写位置（比如还躺在「下载」文件夹里没拖进应用程序），它会帮你打开下载页让你手动替换。
 
 ## 支持哪些电脑
 
 - **Windows 10 / 11**（64 位）
 - **macOS**（苹果 M 系列芯片和 Intel 芯片都支持）
-- **Linux**（64 位，提供 AppImage 和 Debian/Ubuntu/Deepin 用的 `.deb`）
+- **Linux**（64 位，提供 AppImage、Debian/Ubuntu/Deepin 用的 `.deb`、Fedora/RHEL/openSUSE 用的 `.rpm`，以及 Flatpak 包）
 
 ## 常见问题
 

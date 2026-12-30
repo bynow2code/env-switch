@@ -160,9 +160,17 @@ jobs:
       - name: 安装依赖
         run: npm ci
 
+      - name: 安装 rpm 与 flatpak 打包依赖
+        # rpm 需要系统 rpmbuild；flatpak-bundler 用 flatpak-builder 打包并以 flatpak install --user 拉取运行时（需 user 级 flathub remote）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm xz-utils flatpak flatpak-builder
+          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+
       - name: 构建并打包 Linux 安装包
         # npm run electron-build-linux = build:linux（gen-icons + build + electron-builder --linux --x64）
-        # 产出 AppImage（通用，免安装直接跑）与 deb（Debian/Ubuntu 系），均 x64。
+        # 产出 AppImage（通用免安装）、deb（Debian/Ubuntu/Deepin）、rpm（Fedora/RHEL/openSUSE）与 flatpak，均 x64。
         run: npm run electron-build-linux
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -173,10 +181,12 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           fail_on_unmatched_files: true
-          # Linux 打 AppImage + deb（见 build.linux.target），产物落在 release/ 目录
+          # Linux 打 AppImage + deb + rpm + flatpak（见 build.linux.target），产物落在 release/ 目录
           files: |
             release/*.AppImage
             release/*.deb
+            release/*.rpm
+            release/*.flatpak
             release/latest-linux.yml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

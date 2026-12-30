@@ -1,6 +1,6 @@
 {
   "name": "env-switch",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "description": "ENV 配置操作工具",
   "license": "MIT",
   "author": "EnvSwitch",
