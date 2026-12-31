@@ -68,12 +68,25 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
       envFiles = []
     }
     // 在 await 之后一次性读取 .env 与 md5，避免跨 await 读到新旧混合内容
-    const envVars = parseEnvFile(path.join(projectDir, '.env'))
+    const envPath = path.join(projectDir, '.env')
+    const envVars = parseEnvFile(envPath)
+    // 解析后的 KV 完全一致才算使用中（忽略注释/空白/键顺序差异）
+    const kvEqual = (a: Record<string, string>, b: Record<string, string>) => {
+      const keys = Object.keys(a)
+      return keys.length === Object.keys(b).length && keys.every((k) => k in b && a[k] === b[k])
+    }
+    const activeEnvFile =
+      activeSelection &&
+      envFiles.includes(activeSelection) &&
+      fs.existsSync(envPath) &&
+      kvEqual(envVars, parseEnvFile(path.join(projectDir, activeSelection)))
+        ? activeSelection
+        : ''
     return {
       appName: envVars['APP_NAME'] || '',
       appEnv: envVars['APP_ENV'] || '',
       envFiles,
-      activeEnvFile: activeSelection || ''
+      activeEnvFile
     }
   }
 

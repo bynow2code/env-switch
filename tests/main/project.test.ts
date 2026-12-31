@@ -51,7 +51,15 @@ describe('project service', () => {
     expect(view.appName).toBe('demo')
     expect(view.activeEnvFile).toBe('.env.dev')
     const v2 = await svc.buildProjectView({ id: '1', name: 'demo', dir, activeEnvFile: '.env.other' })
-    expect(v2.activeEnvFile).toBe('.env.other')
+    expect(v2.activeEnvFile).toBe('')
+    // 仅注释/空白/顺序不同但解析出的 KV 一致，仍算使用中
+    fs.writeFileSync(path.join(dir, '.env.dev'), '# comment\nAPP_ENV=dev\n\nAPP_NAME=demo\n')
+    const v3 = await svc.buildProjectView({ id: '1', name: 'demo', dir, activeEnvFile: '.env.dev' })
+    expect(v3.activeEnvFile).toBe('.env.dev')
+    // KV 不一致则不算使用中
+    fs.writeFileSync(path.join(dir, '.env.dev'), 'APP_NAME=demo\nAPP_ENV=changed\nEXTRA=1\n')
+    const v4 = await svc.buildProjectView({ id: '1', name: 'demo', dir, activeEnvFile: '.env.dev' })
+    expect(v4.activeEnvFile).toBe('')
   })
 
   it('getProjectInfo returns empty info for a missing directory', async () => {
